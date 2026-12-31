@@ -1,0 +1,214 @@
+"use strict";
+
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const path = require("node:path");
+const core = require("../src/core.js");
+
+const TEMPLATE = fs.readFileSync(path.join(__dirname, "..", "src", "template.face"));
+const FONT_DIR = process.env.FONT_TEST_DIR || "C:\\Windows\\Fonts";
+const HYW = "C:\\Users\\Administrator\\Desktop\\BiliTerminal-2.9.8fix\\app\\src\\main\\res\\font\\hywh.ttf";
+
+function u32le(bytes, offset) {
+  return new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength).getUint32(offset, true);
+}
+
+function readResource(bytes, sec5Offset, index) {
+  const row = sec5Offset + index * 16;
+  const id = u32le(bytes, row);
+  const reserved = u32le(bytes, row + 4);
+  const offset = u32le(bytes, row + 8);
+  const size = u32le(bytes, row + 12);
+  const packed = u32le(bytes, offset);
+  const nameLength = packed >>> 24;
+  const dataLength = packed & 0xffffff;
+  const name = Buffer.from(bytes.subarray(offset + 20, offset + 20 + nameLength)).toString("ascii");
+  const data = Buffer.from(bytes.subarray(offset + 20 + nameLength, offset + 20 + nameLength + dataLength));
+  return { id, reserved, offset, size, packed, nameLength, dataLength, name, data };
+}
+
+function expectError(fn, code, contains) {
+  let caught = null;
+  try {
+    fn();
+  } catch (error) {
+    caught = error;
+  }
+  assert.ok(caught, "expected an error");
+  assert.equal(caught.name, "FaceGenerationError");
+  assert.equal(caught.code, code);
+  if (contains) {
+    assert.match(caught.message, contains);
+  }
+}
+
+function test(name, fn) {
+  try {
+    fn();
+    console.log("PASS", name);
+  } catch (error) {
+    console.error("FAIL", name);
+    throw error;
+  }
+}
+
+const templateSec5 = u32le(TEMPLATE, 0xa8 + 12 + 5 * 8);
+const templateFont = readResource(TEMPLATE, templateSec5, 0);
+const templateMain = readResource(TEMPLATE, templateSec5, 1);
+const originalTitle = new TextDecoder().decode(TEMPLATE.subarray(0x68, 0xa8)).replace(/\0.*$/, "");
+const originalId = new TextDecoder().decode(TEMPLATE.subarray(0x28, 0x68)).replace(/\0.*$/, "");
+const originalFont = templateFont.data;
+const originalPreviewOffset = u32le(TEMPLATE, 0x20);
+
+test("template metadata and layout", () => {
+  assert.equal(TEMPLATE.length, 3355700);
+  assert.equal(templateFont.name, "lua/font.ttf");
+  assert.equal(templateFont.dataLength, 3283784);
+  assert.equal(templateMain.name, "lua/main.lua");
+  assert.equal(templateMain.dataLength, 5088);
+  assert.equal(templateMain.offset + templateMain.size, TEMPLATE.length);
+  assert.equal(originalTitle, "字库安装程序");
+  assert.equal(originalId, "167210065");
+});
+
+test("template's original font reproduces the template byte-for-byte", () => {
+  const result = core.generateFace(TEMPLATE, originalFont, { title: originalTitle, id: originalId });
+  assert.equal(result.delta, 0);
+  assert.deepEqual(Buffer.from(result.bytes), TEMPLATE);
+  assert.deepEqual(result.fontInfo, core.inspectTrueType(originalFont));
+  assert.equal(result.fontInfo.family, "HYWenHei");
+  assert.equal(result.fontInfo.subfamily, "85W");
+  assert.equal(result.fontInfo.numGlyphs, 10316);
+});
+
+test("exact target font with auto title/id produces a valid, uniquely named face", () => {
+  const target = fs.readFileSync(HYW);
+  const result = core.generateFace(TEMPLATE, target, { title: "汉仪文黑 85W", id: core.buildFaceId(target, "汉仪文黑 85W") });
+  assert.deepEqual(Buffer.from(result.bytes), (() => {
+    const copy = Buffer.from(TEMPLATE);
+    Buffer.from("汉仪文黑 85W").copy(copy, 0x68);
+    copy.fill(0, 0x68 + Buffer.byteLength("汉仪文黑 85W"), 0xa8);
+    Buffer.from(result.faceId).copy(copy, 0x28);
+    copy.fill(0, 0x28 + result.faceId.length, 0x68);
+    return copy;
+  })());
+  assert.equal(result.fontSize, 3283784);
+  assert.equal(result.generatedSize, TEMPLATE.length);
+  assert.match(result.faceId, /^font-[0-9a-f]{16}$/);
+  assert.equal(result.title, "汉仪文黑 85W");
+});
+
+for (const sample of [
+  { name: "arial.ttf", relative: true },
+  { name: "simhei.ttf", relative: true },
+]) {
+  const fontPath = path.join(FONT_DIR, sample.name);
+  test(`generated face round-trips embedded font: ${sample.name}`, () => {
+    const font = fs.readFileSync(fontPath);
+    const info = core.inspectTrueType(font);
+    assert.ok(info.family.length > 0, "font family was parsed");
+    assert.ok(info.numGlyphs > 0, "glyph count was parsed");
+    const title = `测试字体 · ${info.family}`;
+    const id = core.buildFaceId(font, title);
+    const result = core.generateFace(TEMPLATE, font, { title, id });
+    const out = Buffer.from(result.bytes);
+    const delta = font.length - originalFont.length;
+
+    assert.equal(result.delta, delta);
+    assert.equal(out.length, TEMPLATE.length + delta);
+    assert.equal(out.length, result.generatedSize);
+    assert.equal(u32le(out, 0), 0x1234a55a);
+    assert.equal(out[0x1c], 1);
+    assert.equal(u32le(out, 0x20), originalPreviewOffset + delta);
+    assert.equal(u32le(out, 0xa8 + 4), originalPreviewOffset + delta);
+
+    const fontResource = readResource(out, templateSec5, 0);
+    assert.equal(fontResource.id, 0x05000000);
+    assert.equal(fontResource.name, "lua/font.ttf");
+    assert.equal(fontResource.offset, templateFont.offset);
+    assert.equal(fontResource.dataLength, font.length);
+    assert.equal(fontResource.size, 20 + 12 + font.length);
+    assert.equal(fontResource.packed, (12 << 24) | font.length);
+    assert.deepEqual(fontResource.data, font);
+
+    const mainResource = readResource(out, templateSec5, 1);
+    assert.equal(mainResource.id, 0x05000001);
+    assert.equal(mainResource.name, "lua/main.lua");
+    assert.equal(mainResource.offset, templateMain.offset + delta);
+    assert.equal(mainResource.size, templateMain.size);
+    assert.equal(mainResource.dataLength, 5088);
+    assert.deepEqual(mainResource.data, templateMain.data);
+    assert.equal(mainResource.offset + mainResource.size, out.length);
+
+    const newPreviewOffset = originalPreviewOffset + delta;
+    const oldPreviewBytes = TEMPLATE.subarray(originalPreviewOffset, templateMain.offset);
+    assert.deepEqual(out.subarray(newPreviewOffset, mainResource.offset), oldPreviewBytes);
+    assert.deepEqual(out.subarray(0x130, 0x150), TEMPLATE.subarray(0x130, 0x150));
+    assert.deepEqual(out.subarray(0x154, 0x170), TEMPLATE.subarray(0x154, 0x170));
+    assert.deepEqual(out.subarray(mainResource.offset, mainResource.offset + 32), templateMainSizeHeader(templateMain));
+    assert.equal(resourceName(out, fontResource), "lua/font.ttf");
+    assert.equal(resourceName(out, mainResource), "lua/main.lua");
+
+    // Prefix metadata is the only thing other than the font that differs from the template.
+    const expectedPrefix = Buffer.from(TEMPLATE.subarray(0, templateFont.offset));
+    expectedPrefix.fill(0, 0x28, 0x68);
+    expectedPrefix.fill(0, 0x68, 0xa8);
+    Buffer.from(id).copy(expectedPrefix, 0x28);
+    Buffer.from(title).copy(expectedPrefix, 0x68);
+    expectedPrefix.writeUInt32LE(originalPreviewOffset + delta, 0x20);
+    expectedPrefix.writeUInt32LE(originalPreviewOffset + delta, 0xa8 + 4);
+    expectedPrefix.writeUInt32LE(fontResource.size, templateSec5 + 12);
+    expectedPrefix.writeUInt32LE(templateMain.offset + delta, templateSec5 + 16 + 8);
+    assert.deepEqual(out.subarray(0, templateFont.offset), expectedPrefix);
+    assert.deepEqual(out.subarray(fontResource.offset + fontResource.size), TEMPLATE.subarray(templateFont.offset + templateFont.size));
+    console.log("  font:", info.family, info.subfamily, `${info.numGlyphs} glyphs`, `${out.length} output bytes`, `delta ${delta}`);
+  });
+}
+
+function templateMainSizeHeader(resource) {
+  return TEMPLATE.subarray(resource.offset, resource.offset + 32);
+}
+
+function resourceName(bytes, resource) {
+  return Buffer.from(bytes.subarray(resource.offset + 20, resource.offset + 20 + resource.nameLength)).toString("ascii");
+}
+
+test("UTF-8 metadata truncates on character boundaries and stays NUL padded", () => {
+  const longTitle = "汉".repeat(30);
+  const result = core.generateFace(TEMPLATE, originalFont, { title: longTitle, id: "font-test-utf8" });
+  const titleBytes = result.bytes.subarray(0x68, 0xa8);
+  assert.equal(new TextDecoder().decode(titleBytes).replace(/\0.*$/, ""), "汉".repeat(21));
+  assert.equal(titleBytes[63], 0);
+  assert.ok(result.title.length > 0);
+  assert.equal(Array.from(titleBytes.subarray(63)).every((byte) => byte === 0), true);
+  const emoji = core.truncateUtf8("a".repeat(60) + "😀", 63);
+  assert.equal(emoji, "a".repeat(60));
+  assert.ok(core.utf8ByteLength(emoji) <= 63);
+});
+
+test("invalid uploads have clear error codes", () => {
+  expectError(() => core.inspectTrueType(new Uint8Array(0)), "EMPTY_FILE");
+  expectError(() => core.inspectTrueType(Buffer.from("not a font")), "NOT_A_FONT");
+  expectError(() => core.inspectTrueType(Buffer.alloc(0x1000000)), "FONT_TOO_LARGE");
+  for (const [tag, code] of [["OTTO", "CFF_NOT_SUPPORTED"], ["ttcf", "TTC_NOT_SUPPORTED"], ["wOFF", "WOFF_NOT_SUPPORTED"]]) {
+    const bad = Buffer.from(originalFont.subarray(0, 4096));
+    bad.write(tag, 0, "ascii");
+    expectError(() => core.inspectTrueType(bad), code);
+  }
+  const broken = Buffer.from(fs.readFileSync(path.join(FONT_DIR, "arial.ttf")));
+  expectError(() => core.inspectTrueType(broken.subarray(0, 512)), "BROKEN_FONT");
+  const noGlyf = Buffer.from(broken);
+  const numTables = noGlyf.readUInt16BE(4);
+  let found = false;
+  for (let i = 0; i < numTables; i++) {
+    if (noGlyf.toString("ascii", 12 + i * 16, 16 + i * 16) === "glyf") {
+      noGlyf.write("xxxx", 12 + i * 16, "ascii");
+      found = true;
+    }
+  }
+  assert.equal(found, true);
+  expectError(() => core.inspectTrueType(noGlyf), "NOT_TRUETYPE_OUTLINE", /glyf/);
+  expectError(() => core.inspectTrueType(new Uint8Array(0xffffff + 1)), "FONT_TOO_LARGE");
+});
+
+console.log("ALL CORE TESTS PASSED");

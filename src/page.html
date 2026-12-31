@@ -1,0 +1,288 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <meta name="theme-color" content="#090c14">
+  <meta name="description" content="为小米手环 9 Pro 生成字体表盘：上传 TrueType 字体（.ttf），在浏览器本地生成带自动备份与一键恢复功能的字体安装文件（.face）。">
+  <title>字形工坊 · 小米手环 9 Pro 字体 Face 生成器</title>
+  <style>
+/*__STYLES__*/
+  </style>
+</head>
+<body>
+  <a class="skip-link" href="#studio">跳到生成器</a>
+
+  <div class="ambient ambient-one" aria-hidden="true"></div>
+  <div class="ambient ambient-two" aria-hidden="true"></div>
+  <div class="grain" aria-hidden="true"></div>
+
+  <header class="site-header">
+    <a class="brand" href="#" aria-label="字形工坊 首页">
+      <span class="brand-mark" aria-hidden="true">A<span>a</span></span>
+      <span class="brand-copy">
+        <strong>字形工坊</strong>
+        <small>GLYPH FACE STUDIO</small>
+      </span>
+    </a>
+    <div class="header-note">
+      <span class="status-dot" aria-hidden="true"></span>
+      本地运行 · 离线可用
+    </div>
+  </header>
+
+  <main>
+    <section class="hero" aria-labelledby="hero-title">
+      <div class="hero-copy">
+        <div class="hero-kickers">
+          <p class="eyebrow"><span>TTF</span> 转 <span>FACE</span> · 表盘字体安装器</p>
+          <div class="device-badge">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6.5" y="5.5" width="11" height="13" rx="3"/><path d="M9.5 3h5M9.5 21h5M10 10h4M10 14h2.5"/></svg>
+            <span>适用设备：<strong>小米手环 9 Pro</strong></span>
+          </div>
+        </div>
+        <h1 id="hero-title">把喜欢的字体，<br><span class="accent">装进表盘。</span></h1>
+        <p class="hero-lead">
+          上传一个 TrueType 字体，立即为小米手环 9 Pro 生成可直接安装的 <code>.face</code> 文件。
+          安装器保留自动备份与一键恢复，所有处理都在你的浏览器中完成。
+        </p>
+        <ul class="hero-badges" aria-label="生成文件特性">
+          <li>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 5 6v5c0 4.6 2.9 8.8 7 10 4.1-1.2 7-5.4 7-10V6l-7-3Z"/><path d="m9 12 2 2 4-4"/></svg>
+            安装前自动备份
+          </li>
+          <li>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12a8 8 0 1 0 2.3-5.7L4 8.5"/><path d="M4 4v4.5h4.5"/></svg>
+            随时一键恢复
+          </li>
+          <li>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="10" width="16" height="10" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg>
+            文件不离开本机
+          </li>
+        </ul>
+      </div>
+
+      <div class="hero-art" aria-hidden="true">
+        <div class="orbit orbit-one"></div>
+        <div class="orbit orbit-two"></div>
+        <div class="specimen-card">
+          <div class="specimen-card-head">
+            <span>SPECIMEN / NO.01</span>
+            <span class="specimen-dots"><i></i><i></i><i></i></span>
+          </div>
+          <div class="specimen-hero-glyph">字</div>
+          <div class="specimen-card-foot">
+            <span class="specimen-aa">Aa</span>
+            <span class="specimen-caption">一字一形<br><b>MAKE IT YOURS</b></span>
+          </div>
+        </div>
+        <div class="flow-chip">
+          <span class="flow-source">TTF</span>
+          <svg viewBox="0 0 42 16"><path d="M1 8h37m-6-6 6 6-6 6"/></svg>
+          <span class="flow-result">.FACE</span>
+        </div>
+        <div class="backup-chip">
+          <span class="backup-check">
+            <svg viewBox="0 0 24 24"><path d="m6 12 4 4 8-9"/></svg>
+          </span>
+          AUTO BACKUP
+        </div>
+      </div>
+    </section>
+
+    <noscript>
+      <div class="noscript">这个生成器需要启用 JavaScript 才能在浏览器本地处理字体。</div>
+    </noscript>
+
+    <section class="studio" id="studio" aria-label="字体 Face 生成器">
+      <article class="card upload-card" aria-labelledby="upload-title">
+        <div class="card-head">
+          <div class="card-heading">
+            <span class="step-index">01</span>
+            <div>
+              <h2 id="upload-title">选择字体</h2>
+              <p>上传一个 TrueType 轮廓的 <code>.ttf</code></p>
+            </div>
+          </div>
+          <span class="limit-chip">最大 15.99 MB</span>
+        </div>
+
+        <input id="fileInput" class="visually-hidden" type="file" accept=".ttf,font/ttf,application/x-font-ttf">
+        <div id="dropzone" class="dropzone" role="button" tabindex="0" aria-label="选择或拖入 TTF 字体文件" aria-describedby="dropHint">
+          <div class="drop-icon">
+            <svg viewBox="0 0 36 36" aria-hidden="true">
+              <path d="M18 24V8m0 0-6.5 6.5M18 8l6.5 6.5"/>
+              <path d="M7 23v4.5A3.5 3.5 0 0 0 10.5 31h15a3.5 3.5 0 0 0 3.5-3.5V23"/>
+            </svg>
+          </div>
+          <h3>把 <span class="file-pill">.ttf</span> 拖到这里</h3>
+          <p>或者 <span class="browse-link">从电脑中选择字体</span></p>
+          <small id="dropHint">只接受单个 TTF 文件。不会上传到任何服务器。</small>
+        </div>
+
+        <div id="fileError" class="error-box" role="alert" hidden>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 8v5m0 3.5v.1"/><path d="M10.3 3.8 2.6 17.2A2 2 0 0 0 4.3 20h15.4a2 2 0 0 0 1.7-2.8L13.7 3.8a2 2 0 0 0-3.4 0Z"/></svg>
+          <span id="errorText"></span>
+        </div>
+
+        <div id="fileDetails" class="file-details" hidden>
+          <div class="file-banner">
+            <div class="file-badge"><span>TTF</span></div>
+            <div class="file-main">
+              <strong id="fileName"></strong>
+              <span id="fileSize"></span>
+            </div>
+            <button id="replaceBtn" class="ghost-btn" type="button">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11a8 8 0 0 0-14.9-3M4 4v4h4M4 13a8 8 0 0 0 14.9 3M20 20v-4h-4"/></svg>
+              更换
+            </button>
+          </div>
+
+          <dl class="meta-grid">
+            <div>
+              <dt>字体家族</dt>
+              <dd id="metaFamily">—</dd>
+            </div>
+            <div>
+              <dt>字重 / 样式</dt>
+              <dd id="metaStyle">—</dd>
+            </div>
+            <div>
+              <dt>字形数量</dt>
+              <dd id="metaGlyphs">—</dd>
+            </div>
+          </dl>
+
+          <div class="specimen" aria-label="上传字体的实时预览">
+            <div class="specimen-label"><span>LIVE PREVIEW</span><span>浏览器本地渲染</span></div>
+            <div id="specimenMain" class="specimen-main">Handcrafted 0123456789</div>
+            <div id="specimenSub" class="specimen-sub">让每一次点亮，都有自己的字形。</div>
+          </div>
+        </div>
+      </article>
+
+      <article class="card settings-card" aria-labelledby="settings-title">
+        <div class="card-head">
+          <div class="card-heading">
+            <span class="step-index step-index-alt">02</span>
+            <div>
+              <h2 id="settings-title">设置并生成</h2>
+              <p>安装逻辑已内置，无需任何配置</p>
+            </div>
+          </div>
+        </div>
+
+        <div class="field">
+          <div class="field-label-row">
+            <label for="faceTitle">表盘名称</label>
+            <span id="titleCount" class="counter">6 / 21</span>
+          </div>
+          <input id="faceTitle" class="text-input" type="text" value="字库安装程序" maxlength="21" autocomplete="off" spellcheck="false" placeholder="字库安装程序">
+          <p class="field-hint">显示在设备的表盘列表中，可改成喜欢的名字。</p>
+        </div>
+
+        <div class="field">
+          <div class="field-label-row">
+            <span class="field-label">表盘 ID</span>
+            <span class="auto-tag"><span></span>自动生成</span>
+          </div>
+          <div class="id-box">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 5 6v5c0 4.6 2.9 8.8 7 10 4.1-1.2 7-5.4 7-10V6l-7-3Z"/><path d="M9.5 12h5M12 9.5v5"/></svg>
+            <code id="faceId">选择字体后生成</code>
+          </div>
+          <p class="field-hint">随字体内容与名称变化，避免不同字体互相覆盖表盘。</p>
+        </div>
+
+        <div class="feature-panel">
+          <div class="feature-row">
+            <span class="feature-icon feature-icon-lime">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m0 0 4-4m-4 4-4-4"/><path d="M5 17v2a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-2"/></svg>
+            </span>
+            <div><strong>安装前自动备份</strong><span>首次安装先保存三份原始系统字体</span></div>
+          </div>
+          <div class="feature-row">
+            <span class="feature-icon feature-icon-blue">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12a8 8 0 1 0 2.3-5.7L4 8.5"/><path d="M4 4v4.5h4.5"/></svg>
+            </span>
+            <div><strong>保留恢复能力</strong><span>随时点击 Reset 还原，备份不会被重复覆盖</span></div>
+          </div>
+        </div>
+
+        <button id="generateBtn" class="primary-btn" type="button" disabled>
+          <span class="btn-normal">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m13 2-8 12h6l-1 8 8-12h-6l1-8Z"/></svg>
+            <span>生成 .face</span>
+          </span>
+          <span class="btn-busy"><i class="spinner"></i>正在打包…</span>
+        </button>
+        <p id="statusText" class="status-text" role="status" aria-live="polite">选择字体后即可生成</p>
+
+        <div id="resultCard" class="result-card" hidden>
+          <div class="result-head">
+            <span class="result-check">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 4.5 4.5L19 7"/></svg>
+            </span>
+            <div>
+              <strong>打包完成，可以安装了</strong>
+              <span id="resultName"></span>
+            </div>
+          </div>
+          <dl class="result-stats">
+            <div><dt>文件大小</dt><dd id="resultSize">—</dd></div>
+            <div><dt>字体字形</dt><dd id="resultGlyphs">—</dd></div>
+            <div><dt>安装方式</dt><dd>双按钮安装器</dd></div>
+          </dl>
+          <a id="downloadLink" class="download-btn" href="#" download>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m0 0 4.5-4.5M12 15l-4.5-4.5"/><path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/></svg>
+            下载生成的 .face
+          </a>
+        </div>
+      </article>
+    </section>
+
+    <section class="how" aria-labelledby="how-title">
+      <div class="how-head">
+        <div>
+          <p class="eyebrow eyebrow-muted">HOW IT WORKS</p>
+          <h2 id="how-title">从字体文件到表盘，只需三步</h2>
+        </div>
+        <p>生成的 <code>.face</code> 沿用原安装器的三份字体替换逻辑，并保留刚刚加入的自动备份与恢复按钮。</p>
+      </div>
+      <div class="how-grid">
+        <article class="how-card">
+          <span class="how-num">01</span>
+          <div class="how-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V4m0 0-4 4m4-4 4 4"/><path d="M5 15v3a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-3"/></svg></div>
+          <h3>上传 TTF</h3>
+          <p>拖入或选择一个 TrueType 字体，页面会直接读取字体名、字重与字形数量。</p>
+        </article>
+        <article class="how-card">
+          <span class="how-num">02</span>
+          <div class="how-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m13 2-8 12h6l-1 8 8-12h-6l1-8Z"/></svg></div>
+          <h3>生成 .face</h3>
+          <p>字体会被原样嵌入模板，偏移与长度自动重算，安装脚本和预览完整保留。</p>
+        </article>
+        <article class="how-card">
+          <span class="how-num">03</span>
+          <div class="how-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="2" width="10" height="20" rx="2.5"/><path d="M10 6h4M11 18h2"/></svg></div>
+          <h3>安装到小米手环 9 Pro</h3>
+          <p>将下载的文件发送到设备。点击 Install 自动备份并安装；点击 Reset 恢复原字体。</p>
+        </article>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <span>字形工坊 · Font Face Generator</span>
+    <span>所有解析、打包与下载都在浏览器本地完成，无任何上传接口。</span>
+  </footer>
+
+  <script id="face-template" type="application/octet-stream">__TEMPLATE_B64__</script>
+  <script>
+/*__CORE_JS__*/
+  </script>
+  <script>
+/*__APP_JS__*/
+  </script>
+</body>
+</html>

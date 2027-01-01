@@ -365,17 +365,32 @@ async function main() {
     const defaultScript = parsed.main.data.toString("utf8");
     for (const expected of [
       'local USER_HINT = "' + Core.DEFAULT_HINT + '"',
-      'local USER_DEVELOPER = "' + Core.DEFAULT_DEVELOPER + '"',
       "小米手环 9 Pro 字体安装器",
       'text = "安装"',
       'text = "恢复"',
+      "bg_color = '#89f8c7'",
+      "bg_color = '#e9deff'",
+      "radius = lvgl.RADIUS_CIRCLE",
+      "pad_left = 28",
+      "pad_right = 28",
       "正在自动备份当前字体",
       "自动备份失败，已取消安装",
     ]) {
       assert.ok(defaultScript.includes(expected), "missing default Chinese installer text: " + expected);
     }
-    for (const removed of ['text = "Backup"', 'text = "Install"', 'text = "Reset"', "Band 9 Pro font installer"]) {
-      assert.equal(defaultScript.includes(removed), false, "old English UI remains: " + removed);
+    for (const removed of [
+      'text = "Backup"',
+      'text = "Install"',
+      'text = "Reset"',
+      "Band 9 Pro font installer",
+      "USER_DEVELOPER",
+      "local credit",
+      'text = "@"',
+      "@" + Core.DEFAULT_DEVELOPER,
+      "@Velvetine",
+      "GiveMeFive",
+    ]) {
+      assert.equal(defaultScript.includes(removed), false, "unwanted legacy/credit text remains: " + removed);
     }
     console.log("PASS downloaded face embeds default URL preview, Chinese installer and byte-identical font");
     console.log("  file:", downloaded, "bytes:", face.length, "sha256:", sha256(face));
@@ -468,9 +483,11 @@ async function main() {
     const smallDecodedPreview = Core.decodePreviewBlock(smallParsed.preview);
     assert.equal(sha256(Buffer.from(smallDecodedPreview.rgba)), customPreviewHash);
     const customScript = smallParsed.main.data.toString("utf8");
-    assert.ok(customScript.includes('local USER_DEVELOPER = "' + custom.developer + '"'));
     assert.ok(customScript.includes('local USER_HINT = "' + custom.hint + '"'));
     assert.equal(customScript.includes('local USER_HINT = "' + Core.DEFAULT_HINT + '"'), false);
+    assert.equal(customScript.includes(custom.developer), false);
+    assert.equal(customScript.includes("USER_DEVELOPER"), false);
+    assert.equal(customScript.includes('text = "@"'), false);
     assert.ok(customScript.includes("小米手环 9 Pro 字体安装器"));
     assert.equal(smallFace.length, smallParsed.main.offset + smallParsed.main.size);
     console.log("PASS smaller font with custom developer, URL bitmap and Chinese hint; offsets shifted by", delta, "bytes");

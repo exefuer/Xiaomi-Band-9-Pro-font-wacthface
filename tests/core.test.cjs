@@ -180,7 +180,6 @@ test("custom preview and Chinese installer are embedded with recomputed offsets"
   });
   const out = Buffer.from(result.bytes);
   assert.equal(result.previewSize, preview.length);
-  assert.equal(result.developer, developer);
   assert.equal(result.hint, hint);
   assert.equal(result.previewOffset, u32le(out, 0x20));
   assert.equal(result.previewOffset, u32le(out, 0xa8 + 4));
@@ -204,7 +203,6 @@ test("custom preview and Chinese installer are embedded with recomputed offsets"
   const script = mainResource.data.toString("utf8");
   for (const expected of [
     'local USER_HINT = "' + hint + '"',
-    'local USER_DEVELOPER = "' + developer + '"',
     "小米手环 9 Pro 字体安装器",
     'text = "安装"',
     'text = "恢复"',
@@ -216,16 +214,56 @@ test("custom preview and Chinese installer are embedded with recomputed offsets"
   ]) {
     assert.ok(script.includes(expected), "missing localized script text: " + expected);
   }
-  for (const removed of ['text = "Backup"', 'text = "Install"', 'text = "Reset"', "Band 9 Pro font installer"]) {
-    assert.equal(script.includes(removed), false, "old English UI remains: " + removed);
+  const resetBlock = script.slice(script.indexOf("local resetWd"), script.indexOf("local installWd"));
+  const installBlock = script.slice(script.indexOf("local installWd"));
+  for (const expected of [
+    "bg_color = '#e9deff'",
+    "bg_opa = lvgl.OPA(100)",
+    "border_width = 0",
+    "radius = lvgl.RADIUS_CIRCLE",
+    "pad_left = 28",
+    "pad_right = 28",
+    "pad_top = 11",
+    "pad_bottom = 11",
+    "x = 60",
+    "y = 418",
+  ]) {
+    assert.ok(resetBlock.includes(expected), "restore pill is missing: " + expected);
+  }
+  for (const expected of [
+    "bg_color = '#89f8c7'",
+    "bg_opa = lvgl.OPA(100)",
+    "border_width = 0",
+    "radius = lvgl.RADIUS_CIRCLE",
+    "pad_left = 28",
+    "pad_right = 28",
+    "pad_top = 11",
+    "pad_bottom = 11",
+    "x = 176",
+    "y = 418",
+  ]) {
+    assert.ok(installBlock.includes(expected), "install pill is missing: " + expected);
+  }
+  for (const removed of [
+    'text = "Backup"',
+    'text = "Install"',
+    'text = "Reset"',
+    "Band 9 Pro font installer",
+    "USER_DEVELOPER",
+    "local credit",
+    'text = "@"',
+    "@" + developer,
+    "@Velvetine",
+    "GiveMeFive",
+  ]) {
+    assert.equal(script.includes(removed), false, "unwanted legacy/credit text remains: " + removed);
   }
 
-  const escaped = core.buildInstallerScript('A"B\\C', '提示"x\\y');
-  assert.ok(escaped.includes('A\\"B\\\\C'));
+  const escaped = core.buildInstallerScript('提示"x\\y');
   assert.ok(escaped.includes('提示\\"x\\\\y'));
-  const fallback = core.buildInstallerScript("   ", "\n");
+  const fallback = core.buildInstallerScript("\n");
   assert.ok(fallback.includes('local USER_HINT = "' + core.DEFAULT_HINT + '"'));
-  assert.ok(fallback.includes('local USER_DEVELOPER = "' + core.DEFAULT_DEVELOPER + '"'));
+  assert.equal(fallback.includes("USER_DEVELOPER"), false);
   expectError(
     () => core.generateFace(TEMPLATE, target, { preview: core.encodePreviewBlock(8, 4, new Uint8Array(8 * 4 * 4)) }),
     "INVALID_PREVIEW",

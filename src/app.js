@@ -328,7 +328,6 @@
         id: id,
         preview: previewBlock,
         installer: {
-          developer: customization.developer,
           hint: customization.hint,
         },
       });

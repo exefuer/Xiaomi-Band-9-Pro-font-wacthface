@@ -24,7 +24,6 @@
 local fsRoot = SCRIPT_PATH
 local DEBUG_ENABLE = false
 local USER_HINT = __HINT_LITERAL__
-local USER_DEVELOPER = __DEVELOPER_LITERAL__
 
 local function imgPath(src)
     return fsRoot .. src
@@ -206,10 +205,18 @@ end
 
 local resetWd = lvgl.Label(root, {
     text = "恢复",
-    text_color = '#eeeeee',
+    text_color = '#1e0b60',
     text_font = lvgl.Font("MiSans-Regular", 22),
-    x = 84,
-    y = 430,
+    bg_color = '#e9deff',
+    bg_opa = lvgl.OPA(100),
+    border_width = 0,
+    radius = lvgl.RADIUS_CIRCLE,
+    pad_left = 28,
+    pad_right = 28,
+    pad_top = 11,
+    pad_bottom = 11,
+    x = 60,
+    y = 418,
 })
 resetWd:add_flag(lvgl.FLAG.CLICKABLE)
 resetWd:onevent(lvgl.EVENT.CLICKED, function(obj, code)
@@ -218,25 +225,23 @@ end)
 
 local installWd = lvgl.Label(root, {
     text = "安装",
-    text_color = '#eeeeee',
+    text_color = '#002116',
     text_font = lvgl.Font("MiSans-Regular", 22),
-    x = 210,
-    y = 430,
+    bg_color = '#89f8c7',
+    bg_opa = lvgl.OPA(100),
+    border_width = 0,
+    radius = lvgl.RADIUS_CIRCLE,
+    pad_left = 28,
+    pad_right = 28,
+    pad_top = 11,
+    pad_bottom = 11,
+    x = 176,
+    y = 418,
 })
 installWd:add_flag(lvgl.FLAG.CLICKABLE)
 installWd:onevent(lvgl.EVENT.CLICKED, function(obj, code)
     install()
 end)
-
-local credit = lvgl.Label(root, {
-    x = 10,
-    y = 452,
-    width = lvgl.HOR_RES() - 20,
-    text = "@" .. USER_DEVELOPER,
-    text_color = '#666666',
-    text_font = lvgl.Font("MiSans-Regular", 12),
-    text_align = lvgl.ALIGN.TOP_LEFT,
-})
 `;
 
   class FaceGenerationError extends Error {
@@ -263,11 +268,10 @@ local credit = lvgl.Label(root, {
     return '"' + value.replace(/\\/g, "\\\\").replace(/"/g, '\\"') + '"';
   }
 
-  function buildInstallerScript(developerInput, hintInput) {
-    var developer = cleanSingleLine(developerInput) || DEFAULT_DEVELOPER;
+  function buildInstallerScript(hintInput) {
     var hint = cleanSingleLine(hintInput) || DEFAULT_HINT;
-    return INSTALLER_TEMPLATE.replace(/__HINT_LITERAL__|__DEVELOPER_LITERAL__/g, function (token) {
-      return token === "__HINT_LITERAL__" ? luaStringLiteral(hint) : luaStringLiteral(developer);
+    return INSTALLER_TEMPLATE.replace("__HINT_LITERAL__", function () {
+      return luaStringLiteral(hint);
     });
   }
 
@@ -768,13 +772,11 @@ local credit = lvgl.Label(root, {
     }
     var previewPaddedLength = align4(previewBytes.length);
 
-    var developer = null;
     var hint = null;
     var mainData;
     if (settings.installer !== undefined && settings.installer !== null) {
-      developer = cleanSingleLine(settings.installer.developer) || DEFAULT_DEVELOPER;
       hint = cleanSingleLine(settings.installer.hint) || DEFAULT_HINT;
-      mainData = UTF8.encode(buildInstallerScript(developer, hint));
+      mainData = UTF8.encode(buildInstallerScript(hint));
       while ((20 + mainRow.nameLength + mainData.length) % 4 !== 0) {
         var padded = new Uint8Array(mainData.length + 1);
         padded.set(mainData);
@@ -850,7 +852,6 @@ local credit = lvgl.Label(root, {
       previewOffset: newPreviewOffset,
       mainOffset: newMainOffset,
       mainScriptSize: mainData.length,
-      developer: developer,
       hint: hint,
     };
   }

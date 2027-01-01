@@ -199,12 +199,15 @@ async function main() {
           coreReady: !!window.FontFaceCore,
           previewApiReady: !!window.FacePreview,
           templateChars: el("face-template").textContent.trim().length,
-          themePrimary: getComputedStyle(document.documentElement).getPropertyValue("--md-sys-color-primary").trim(),
-          motionFastSpatial: getComputedStyle(document.documentElement).getPropertyValue("--m3-fast-spatial-duration").trim(),
+          themePrimary: getComputedStyle(document.body).getPropertyValue("--mx-primary").trim(),
+          miuixVersion: window.Miuix ? window.Miuix.version : "",
+          themeMode: document.body.dataset.theme || "",
+          symbolCount: document.querySelectorAll("mx-symbol > svg").length,
           surfaceColor: style("statusText").color,
           cardRadius: getComputedStyle(document.querySelector(".upload-card")).borderRadius,
           buttonRadius: style("generateBtn").borderRadius,
           buttonBackground: style("generateBtn").backgroundColor,
+          buttonImage: style("generateBtn").backgroundImage,
           dropHidden: el("dropzone").hidden,
           detailsHidden: el("fileDetails").hidden,
           errorHidden: el("fileError").hidden,
@@ -262,10 +265,12 @@ async function main() {
     assert.equal(initial.deviceBadge, "适用设备：小米手环 9 Pro");
     assert.equal(initial.deviceDisplay, "flex");
     assert.equal(initial.templateChars, 4474268);
-    assert.equal(initial.themePrimary, "#8f4d1e");
-    assert.equal(initial.motionFastSpatial, "350ms");
-    assert.equal(initial.cardRadius, "28px");
-    assert.equal(initial.buttonRadius, "9999px");
+    assert.equal(initial.themePrimary, "#3482ff");
+    assert.equal(initial.miuixVersion, "1.0.0rc5");
+    assert.equal(initial.themeMode, "light");
+    assert.equal(initial.symbolCount, 17);
+    assert.equal(initial.cardRadius, "20px");
+    assert.equal(initial.buttonRadius, "16px");
     assert.equal(initial.developerValue, Core.DEFAULT_DEVELOPER);
     assert.equal(initial.urlValue, FacePreview.DEFAULT_URL);
     assert.equal(initial.hintValue, Core.DEFAULT_HINT);
@@ -295,7 +300,7 @@ async function main() {
     assert.equal(s.canvasCssHeight, 328);
     assert.match(s.status, /字体已就绪/);
     await waitFor(async () => (await snapshot()).fontLoaded, "uploaded font specimen to load");
-    await waitFor(async () => (await snapshot()).buttonBackground === "rgb(143, 77, 30)", "enabled button color transition");
+    await waitFor(async () => (await snapshot()).buttonImage.includes("gradient"), "enabled Miuix primary button gradient");
     const defaultPreviewHash = await canvasHash();
     assert.match(defaultPreviewHash, /^[0-9a-f]{64}$/);
     const previewDataUrl = await evaluate(`document.getElementById("facePreviewCanvas").toDataURL("image/png")`);
@@ -454,16 +459,16 @@ async function main() {
     assert.equal(s.resultHidden, false);
     assert.match(s.faceId, /^[1-9][0-9]{8}$/);
 
-    // Material state-layer ripple is created on pointer down and cleans itself up.
+    // Miuix pressed ripple is created on pointer down and cleans itself up.
     const ripple = JSON.parse(await evaluate(`JSON.stringify((() => {
       const button = document.getElementById("replaceBtn");
       button.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, button: 0, clientX: 8, clientY: 8 }));
-      const ink = button.querySelector(".m3-ripple");
+      const ink = button.querySelector(".mx-ripple");
       return ink ? { found: true, hidden: ink.getAttribute("aria-hidden"), position: getComputedStyle(ink).position } : { found: false };
     })())`));
     assert.deepEqual(ripple, { found: true, hidden: "true", position: "absolute" });
-    await waitFor(async () => evaluate(`!document.querySelector("#replaceBtn .m3-ripple")`), "Material ripple cleanup");
-    console.log("PASS Material tonal tokens, pill button, large card radius, and state-layer ripple");
+    await waitFor(async () => evaluate(`!document.querySelector("#replaceBtn .mx-ripple")`), "Miuix ripple cleanup");
+    console.log("PASS Miuix runtime, primary tokens, symbols and pressed ripple");
     await evaluate(`document.getElementById("downloadLink").click()`);
     const downloadedSmall = await waitFor(() => {
       const files = fs.readdirSync(downloads).filter((name) => name.endsWith(".face"));

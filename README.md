@@ -4,12 +4,12 @@
 
 **适用设备：小米手环 9 Pro**（336 × 480）。
 
-界面已按 **material-design-3 skill** 重写为令牌驱动的 **Material Design 3 Expressive** 页面：
+界面已切换为小米 **Miuix / HyperOS** 视觉语言，并使用原生 Web 移植库 **Miuix Web `1.0.0rc5`**（Apache-2.0，基于 [Miuix](https://github.com/compose-miuix-ui/miuix) `0.9.5-rc07` 的非官方 HTML/CSS/JS 移植版）：
 
-- **品牌主题**：保留原品牌绿 `#006c51` 作为种子，用 skill 的 `theme.py --seed "#006c51" --variant expressive --contrast standard` 生成 HCT 色板（主色 `#8f4d1e`、次级青蓝 `#3a646f`、三级水绿 `#1b6964` 及对应容器 / on 角色），全部前景/背景语义色对通过 WCAG 2.1 审计。生成色板追加在 skill 官方基线令牌之后，一并内联到成品。
-- **组件契约**：`md3-tokens.css` 来自 skill 的 baseline tokens 与主题生成结果；`md3-motion.css` 直接使用 skill 的官方动效变量。`styles.css` 不出现硬编码 hex/rgb 色值，全部使用 `--md-sys-color-*`、`--md-sys-typescale-*`、`--md-sys-shape-corner-*`、`--md-sys-elevation-*`、状态层与动效令牌，装饰色也由角色与 `color-mix()` 派生。
-- **组件与无障碍**：顶部应用栏、抬升卡片与色彩容器、32dp 芯片、44dp 圆角图标块、56dp outlined 文本字段（4px 圆角）、全圆端主要按钮、描边幽灵按钮与 Material 状态层；hover / focus / pressed / dragged / disabled 分别使用 skill 规定的 8% / 10% / 10% / 16% / 38% 透明度策略，键盘焦点环 3px 粗、2px 外偏移，主要操作触控高度 ≥48px。
-- **图标与动效**：17 处界面图标使用 Google **Material Symbols Rounded** 官方 SVG 路径内联（离线可用）；位置/旋转/缩放使用 spatial 弹簧曲线，颜色/透明度使用 effects 曲线，`prefers-reduced-motion` 时直接呈现静态结果并保留业务反馈。所有资源均本地内联，不加载外部字体、CDN 或脚本。
+- **真正的 Miuix 运行时**：`src/vendor/miuix` 原样内置 Miuix Web 的 `miuix.css`、`miuix.js`、`symbols.js`、`miuix-symbol.js` 与 `LICENSE`，构建时全部内联进单文件页面。根容器使用 `.miuix`，主操作使用 `.mx-btn.mx-primary`，卡片使用 `.mx-card`，输入框使用带浮动标签的原生 `.mx-field`，图标使用 `<mx-symbol>`。
+- **Miuix 色板**：使用官方 light roles 的非 Monet 模式：主色 `#3482ff`、主色容器 `#5d9bff`、onPrimary `#ffffff`、次级灰 `#e6e6e6`、onSecondaryVariant `#303030`、蓝色 tint `#eaf2ff`、surface `#f7f7f7`、卡片 `#ffffff`、error `#e94634`、outline `#d9d9d9` 等；运行时未暴露的少量官方角色（primaryContainer、onErrorContainer 等）也在样式顶部补齐。页面样式只引用 `--mx-*` 角色或它们的 `color-mix()` 派生色，不再包含 Material 令牌、Material Symbols 或旧紫色方案。
+- **组件与排版**：以 MiSans / 系统无衬线字体为默认字体（基础 17px），大号黑色粗标题配单一亮蓝强调色；20px 圆角白色卡片与柔和阴影、蓝色圆角图标块、灰色胶囊芯片、16px 圆角蓝色渐变主按钮、白色或淡蓝色的分组面板。表单的灰色圆角输入框、浮动小标签与聚焦时的蓝色 2px 内描边由 Miuix Web 负责。
+- **图标与动效**：17 处界面图标全部换成 Miuix 自带的可变线条符号（`XiaomiWatchSquare`、`UploadCloud`、`Backup`、`PhoneBackupRestore`、`Rocket`、`CheckmarkWithCircleBottom` 等），由完整的 Miuix symbols 集在本地解码为 SVG；过渡使用 Miuix Web 的 Folme 风格 `--mx-spring-60/95` 弹簧曲线，按压反馈为 `.mx-ripple`，并继续支持 `prefers-reduced-motion`。所有资源均离线内联，不加载 CDN、外部字体或远程脚本。
 
 ![网页预览](preview.png)
 
@@ -70,11 +70,15 @@ font-face-generator/
 │  ├─ core.js                 # 纯 JS：TTF 校验、元数据读取、预览 RLE 编解码、中文 Lua 生成、.face 重打包
 │  ├─ preview.js              # Canvas 绘制 230 × 328 表盘预览图（署名、中文提示、网址自动换行）
 │  ├─ app.js                  # 上传、拖拽、实时预览、自定义项联动、生成与下载
-│  ├─ md3-tokens.css          # skill baseline tokens + theme.py 生成的品牌色板（含深色角色）
-│  ├─ md3-motion.css          # skill 官方 expressive motion 变量与减少动效规则
-│  ├─ styles.css              # 令牌驱动的组件样式与响应式布局（无硬编码色值）
+│  ├─ styles.css              # Miuix 角色驱动的产品布局、蓝色 Hero 与响应式规则
 │  ├─ page.html               # 页面骨架与构建占位符
-│  └─ template.face           # 基础 .face 二进制模板（保留原预览与英文脚本作为回退）
+│  ├─ template.face           # 基础 .face 二进制模板（保留原预览与英文脚本作为回退）
+│  └─ vendor/miuix/           # Miuix Web 1.0.0rc5 原样内置（Apache-2.0）
+│     ├─ miuix.css            # Miuix 主题角色、控件、卡片与玻璃样式
+│     ├─ miuix.js             # 主题、字段、控件交互与 Miuix.init
+│     ├─ symbols.js           # 920 个 Miuix 可变线条图标的矢量数据
+│     ├─ miuix-symbol.js      # <mx-symbol> 自定义元素与 SVG 解码
+│     └─ LICENSE              # Apache License 2.0
 └─ tests/
    ├─ core.test.cjs           # Node 单元测试：字体、预览编解码、中文脚本、偏移重算、错误输入
    └─ e2e.cjs                 # Chrome 真实上传、自定义预览、生成、下载与内容校验
@@ -102,11 +106,11 @@ node tests/e2e.cjs
 - 浏览器测试会启动无头 Chrome，通过真实文件输入上传 `hywh.ttf`，检查实时字样与 Canvas 预览；依次修改开发者署名、资源网址、中文提示，确认每一项都会改变预览位图并使旧结果失效。
 - 测试会点击生成并下载 `.face`，从下载文件中反解预览图并计算 RGBA 的 SHA-256，与页面 Canvas 像素哈希逐字节比对；同时验证字体字节、默认中文提示、`安装/恢复` 胶囊按钮样式及旧英文 UI、旧 `@署名` 已移除。
 - 随后测试上传 Arial 并生成第二份已自定义开发者、网址与中文提示的文件，验证字体缩短后的全部偏移、嵌入脚本中的自定义中文提示、开发者署名不再写入安装脚本（只影响预览位图），以及嵌入预览与自定义 Canvas 像素一致；最后验证错误 OTF 的上传提示。
-- 浏览器测试还校验 skill 生成并内联的 MD3 令牌已生效：`--md-sys-color-primary = #8f4d1e`、卡片 28px 圆角、静态全圆端按钮 `9999px`、官方 `--m3-fast-spatial-duration = 350ms`，以及 Material 状态层涟漪的创建与自动清理。
+- 浏览器测试还校验 Miuix Web 运行时已生效：`window.Miuix.version = 1.0.0rc5`、`--mx-primary = #3482ff`、主题切到 `data-theme="light"`、17 个 `<mx-symbol>` 已解码为真实 SVG、卡片 20px 圆角、按钮 16px 圆角，以及 `.mx-ripple` 按压涟漪的创建与自动清理。
 - 端到端测试默认使用本机 Chrome 与 Windows 字体路径，可用环境变量 `CHROME_PATH`、`FONT_PATH`、`FONT_TEST_DIR` 覆盖；设置 `E2E_ARTIFACT_DIR` 可保存测试生成的 `.face` 样本用于进一步分析。另使用 Python 对 DSH 真实下载的样本做了独立 RLE 解码、Lua 中文内容检查和字体校验。
 
 ## 输出文件校验摘要
 
 - 基础模板：`src/template.face` 3,355,700 字节，保留自动备份/恢复逻辑、原 230 × 328 预览和原英文脚本，作为结构基线。
-- 页面默认生成（上传 `hywh.ttf`）：`.face` 为 3,557,352 字节；内嵌字体 3,283,784 字节（SHA-256 `6c4f9aa1…fc3fa`）与上传文件完全一致；新预览块 252,014 字节，反解为 230 × 328 且与页面 Canvas 像素相同；中文脚本数据 5,392 字节（含 UTF-8 与对齐换行），主资源位于 `0x3632B8`。脚本中两个胶囊按钮均带 `radius = lvgl.RADIUS_CIRCLE`、`bg_opa = lvgl.OPA(100)` 和对称内边距，不再含任何底部署名标签。
-- 页面自定义生成（上传 Arial，开发者 `测试开发者`、网址 `https://example.com/custom-face/`、中文提示 `这是自定义中文提示，安装前自动备份。`）：`.face` 为 1,319,372 字节；字体 1,045,956 字节；预览块 251,869 字节；预览偏移随字体缩短正确移动到 `0x1034C4`，主资源移动到 `0x140CA4`；嵌入脚本包含自定义中文提示与胶囊按钮样式，开发者署名和网址只体现在自定义预览位图中。
+- 页面默认生成（上传 `hywh.ttf`）：`.face` 为 3,557,224 字节；内嵌字体 3,283,784 字节（SHA-256 `6c4f9aa1…fc3fa`）与上传文件完全一致；新预览块 251,886 字节，反解为 230 × 328 且与页面 Canvas 像素相同；中文脚本数据 5,392 字节（含 UTF-8 与对齐换行），主资源位于 `0x363238`。脚本中两个胶囊按钮均带 `radius = lvgl.RADIUS_CIRCLE`、`bg_opa = lvgl.OPA(100)` 和对称内边距，不再含任何底部署名标签。
+- 页面自定义生成（上传 Arial，开发者 `测试开发者`、网址 `https://example.com/custom-face/`、中文提示 `这是自定义中文提示，安装前自动备份。`）：`.face` 为 1,319,240 字节；字体 1,045,956 字节；预览块 251,737 字节；预览偏移随字体缩短正确移动到 `0x1034C4`，主资源移动到 `0x140C20`；嵌入脚本包含自定义中文提示与胶囊按钮样式，开发者署名和网址只体现在自定义预览位图中。

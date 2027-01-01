@@ -456,7 +456,7 @@
       var rect = element.getBoundingClientRect();
       var diameter = Math.max(rect.width, rect.height) * 2.2;
       var ripple = document.createElement("span");
-      ripple.className = "m3-ripple";
+      ripple.className = "mx-ripple";
       ripple.setAttribute("aria-hidden", "true");
       ripple.style.width = diameter + "px";
       ripple.style.height = diameter + "px";

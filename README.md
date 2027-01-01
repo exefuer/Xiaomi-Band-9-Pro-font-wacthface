@@ -17,9 +17,26 @@
 
 ![生成的表盘预览图](face-preview.png)
 
-## HTML 宣传片
+## 两分钟 MP4 宣传片
 
-主界面右上角的「观看宣传片」会打开独立的 [promo.html](promo.html)——一支 **35 秒、1920 × 1080（16:9）的纯 HTML 宣传片**。它不依赖视频文件、框架或网络，画面全部由 CSS 关键帧 + JavaScript 时间线播放器驱动，并内联了真实产品界面的 2× 截图。
+**最终交付的独立成片：[font-face-studio-2min.mp4](font-face-studio-2min.mp4)** — `02:00.000 / 1920 × 1080 / 30 fps / H.264 High + AAC stereo`。它不依赖网页、浏览器、联网或本地服务，可以直接在手机、电脑、电视与剪辑软件中播放。主页面右上角的「观看宣传片」和页脚入口都指向这支 MP4。
+
+![两分钟 MP4 宣传片封面](film-poster.png)
+
+封面来自 **00:59.60**：使用用户提供的白色 9 Pro 透明渲染图，并把本项目真实生成的 230 × 328 表盘预览图透视贴合到黑屏上；不是手绘设备假图。
+
+- **11 个分场 / 120 秒**：冷开场用 9 Pro 渲染图提问 → 主题「给时间，换一种字体。」→ 上传 → 即时解析 → 自由定制 → **表盘预览点亮真机** → 打包、自动备份与恢复 → 用一个 `.face` 的三层内容做技术解剖 → **AGPL-3.0 开源声明** → **风险与设备损坏免责声明** → 品牌片尾。
+- **指定配乐**：全程使用用户指定的 **徐梦圆《China-P》**（截取前 120 秒，0.18s 淡入、最后 2.7s 淡出）。用 librosa 分析得约 99.384 BPM / 一拍 0.6037s，章节切点和转场落在拍网格上（详见 [film-src/FILM_NOTES.md](film-src/FILM_NOTES.md)）。音乐为第三方作品，不在项目 AGPL-3.0 授权范围内；对外分发前请自行确认音乐授权。
+- **必须声明均已上屏**：
+  - **01:26.45–01:39.13**：大字徽章 `AGPL-3.0`，「本项目以 **AGPL-3.0** 许可证开源」，附完整许可证名称、许可要点与仓库地址。
+  - **01:39.13–01:50.00**：暖橙安全提示独立成章，清晰显示 **「如若造成设备损坏，与本人无关。」** 以及「按现状提供、修改系统字体有风险、请自行评估并做好备份、使用风险自行承担」的说明。
+  - 片尾字幕再次标注 `OPEN SOURCE · AGPL-3.0`、`使用风险自负` 和 `MUSIC · 徐梦圆《China-P》`。
+- **真实产品镜头**：上传、解析、定制、生成结果都来自无头 Chrome 对运行的 Miuix 页面真实操作后的 2× 截图；数据采用本次 `hywh.ttf` 实际结果（HYWHenHei / 85W / 10,316 字形、嵌入字体 3,283,784 bytes、安装脚本 5,392 bytes、`.face` 3.39 MB）。
+- **确定性渲染**：193 个 Web Animations 被暂停后逐帧 `seek(i/30)`，Chrome CDP 截 JPEG → ffmpeg libx264 slow / CRF20 / yuv420p。3600 帧逐帧可复现，无随机画面；输出全片后再进行 25 个以上关键帧的视觉复核、ffprobe 时长/音轨检查和抽帧回看。制作细节与重现命令见 [film-src/FILM_NOTES.md](film-src/FILM_NOTES.md)。
+
+## 交互式 HTML 短片（附赠版本）
+
+另保留一支 **35 秒、1920 × 1080（16:9）的纯 HTML 交互式短片** [promo.html](promo.html)，可在线逐帧拖动。它是网页附赠体验，不是本次交付的两分钟 MP4 成片；主页面入口已改为指向 MP4。
 
 ![字形工坊 HTML 宣传片封面](promo-poster.png)
 
@@ -74,6 +91,20 @@
 ```text
 font-face-generator/
 ├─ index.html                 # 最终交付：单文件离线网页（CSS、JS、模板均已内联）
+├─ font-face-studio-2min.mp4   # 最终交付：两分钟独立宣传片（H.264 + AAC，3600 帧）
+├─ film-poster.png             # 宣传片 00:59.60 的 1920 × 1080 封面帧
+├─ film-storyboard.jpg         # 从最终 MP4 抽出的 38 个关键帧总览
+├─ film-src/
+│  ├─ FILM_NOTES.md            # 120 秒分镜、China-P 节拍分析、法务文字与渲染记录
+│  ├─ film.html                # 11 个分场的 1920 × 1080 舞台
+│  ├─ film.css                 # 复用镜头按新节拍重定时（源自 35s 版）
+│  ├─ film-extra.css           # 9 Pro 开场、真机预览、解剖、AGPL、风险提示、片尾
+│  ├─ film.js                  # 暂停的 Web Animations 时间线，seek(t) 逐帧控制
+│  ├─ build_film.py            # 内联 CSS/JS/真实截图/9 Pro 渲染图 → 自包含时间线
+│  ├─ render-film.cjs          # Chrome CDP 逐帧截图 → ffmpeg H.264 的确定性渲染器
+│  └─ assets/
+│     ├─ band9pro-render.png   # 用户提供的透明背景 9 Pro 渲染原图
+│     └─ band9pro-with-face.png# 将真实 230×328 预览透视贴合屏幕后的合成图
 ├─ promo.html                 # 35 秒 HTML 宣传片成品（CSS/JS/真实 2× 截图全部内联）
 ├─ promo-poster.png           # 1920 × 1080 宣传片封面 / 海报帧
 ├─ promo-assets/              # 宣传片使用的真实截图源（由 Chrome 对 Miuix 页面实拍）
@@ -120,7 +151,9 @@ python src/build.py
 python src/promo/build_promo.py
 ```
 
-它只需要 Python 3 标准库，会重新生成自包含的 `promo.html`。主页面右上角、页脚以及宣传片左上角都提供双向跳转。
+它只需要 Python 3 标准库，会重新生成自包含的 `promo.html`（35 秒 HTML 附赠版，左上角可返回生成器）。
+
+两分钟 MP4 使用 `film-src/` 单独制作：`build_film.py` 生成自包含时间线，`render-film.cjs` 逐帧送 ffmpeg，最后把预先按 120 秒截断/淡化的 `China-P` AAC 混入；完整步骤、音频来源说明和法律字幕文本见 [film-src/FILM_NOTES.md](film-src/FILM_NOTES.md)。成片交付物是独立 MP4；`film-src/` 的 HTML 只是为离线逐帧光栅化提供视频帧，不能替代成片。
 
 ## 自动化验证
 

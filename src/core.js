@@ -68,10 +68,6 @@
     );
   }
 
-  function hex8(value) {
-    return (value >>> 0).toString(16).padStart(8, "0");
-  }
-
   function truncateUtf8(text, maxBytes) {
     var limit = maxBytes === undefined ? MAX_META_BYTES : maxBytes;
     var result = "";
@@ -257,13 +253,17 @@
       h1 = Math.imul(h1 ^ titleBytes[j], 0x01000193) >>> 0;
       h2 = Math.imul(h2 ^ titleBytes[j], 0x27d4eb2d) >>> 0;
     }
-    return "font-" + hex8(h1) + hex8(h2);
+    // The device requires the face ID to be a numeric string. Fold both hashes
+    // into a positive nine-digit number (100000000–999999999), matching the
+    // scale of the template's original ID and staying well below 2^31.
+    var mixed = Math.imul(h1 ^ h2, 0x9e3779b1) >>> 0;
+    return String(100000000 + (mixed % 900000000));
   }
 
-  function validateAsciiId(id) {
+  function validateNumericId(id) {
     var text = String(id);
-    if (!text || text.length > MAX_META_BYTES || !/^[\x20-\x7e]+$/.test(text)) {
-      fail("INVALID_FACE_ID", "表盘 ID 需为 1–63 个 ASCII 字符。");
+    if (!/^[0-9]{1,19}$/.test(text)) {
+      fail("INVALID_FACE_ID", "表盘 ID 必须为 1–19 位纯数字字符串。");
     }
     return text;
   }
@@ -400,7 +400,7 @@
       writeZeroPaddedUtf8(output, 0x68, 64, finalTitle);
     }
     if (settings.id !== undefined) {
-      finalId = validateAsciiId(settings.id);
+      finalId = validateNumericId(settings.id);
       writeZeroPaddedUtf8(output, 0x28, 64, finalId);
     }
 

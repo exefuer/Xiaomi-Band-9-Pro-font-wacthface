@@ -81,7 +81,7 @@ test("template's original font reproduces the template byte-for-byte", () => {
   assert.equal(result.fontInfo.numGlyphs, 10316);
 });
 
-test("exact target font with auto title/id produces a valid, uniquely named face", () => {
+test("exact target font with auto title/id produces a valid numeric face ID", () => {
   const target = fs.readFileSync(HYW);
   const result = core.generateFace(TEMPLATE, target, { title: "汉仪文黑 85W", id: core.buildFaceId(target, "汉仪文黑 85W") });
   assert.deepEqual(Buffer.from(result.bytes), (() => {
@@ -94,8 +94,26 @@ test("exact target font with auto title/id produces a valid, uniquely named face
   })());
   assert.equal(result.fontSize, 3283784);
   assert.equal(result.generatedSize, TEMPLATE.length);
-  assert.match(result.faceId, /^font-[0-9a-f]{16}$/);
+  assert.match(result.faceId, /^[1-9][0-9]{8}$/);
   assert.equal(result.title, "汉仪文黑 85W");
+});
+
+test("face IDs are deterministic, change with font/title, and reject non-numeric input", () => {
+  const target = fs.readFileSync(HYW);
+  const id = core.buildFaceId(target, "汉仪文黑 85W");
+  assert.match(id, /^[1-9][0-9]{8}$/);
+  assert.equal(core.buildFaceId(target, "汉仪文黑 85W"), id);
+  assert.notEqual(core.buildFaceId(target, "汉仪文黑 85W（改名）"), id);
+  assert.match(core.buildFaceId(fs.readFileSync(path.join(FONT_DIR, "arial.ttf")), "汉仪文黑 85W"), /^[1-9][0-9]{8}$/);
+  assert.notEqual(core.buildFaceId(fs.readFileSync(path.join(FONT_DIR, "arial.ttf")), "汉仪文黑 85W"), id);
+
+  const result = core.generateFace(TEMPLATE, target, { title: "纯数字 ID", id: "123456789" });
+  assert.equal(result.faceId, "123456789");
+  assert.equal(Buffer.from(result.bytes.subarray(0x28, 0x28 + 9)).toString("ascii"), "123456789");
+  assert.equal(result.bytes[0x28 + 9], 0);
+  for (const bad of ["font-abc", "123abc", "12-34", "", "１２３", "12345678901234567890"]) {
+    expectError(() => core.generateFace(TEMPLATE, target, { id: bad }), "INVALID_FACE_ID", /纯数字/);
+  }
 });
 
 for (const sample of [
@@ -175,7 +193,7 @@ function resourceName(bytes, resource) {
 
 test("UTF-8 metadata truncates on character boundaries and stays NUL padded", () => {
   const longTitle = "汉".repeat(30);
-  const result = core.generateFace(TEMPLATE, originalFont, { title: longTitle, id: "font-test-utf8" });
+  const result = core.generateFace(TEMPLATE, originalFont, { title: longTitle, id: "1234567890123456789" });
   const titleBytes = result.bytes.subarray(0x68, 0xa8);
   assert.equal(new TextDecoder().decode(titleBytes).replace(/\0.*$/, ""), "汉".repeat(21));
   assert.equal(titleBytes[63], 0);

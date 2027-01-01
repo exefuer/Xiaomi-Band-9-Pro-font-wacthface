@@ -2229,13 +2229,13 @@ code {
         <div class="field">
           <div class="field-label-row">
             <span class="field-label">表盘 ID</span>
-            <span class="auto-tag"><span></span>自动生成</span>
+            <span class="auto-tag"><span></span>9 位纯数字</span>
           </div>
           <div class="id-box">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 5 6v5c0 4.6 2.9 8.8 7 10 4.1-1.2 7-5.4 7-10V6l-7-3Z"/><path d="M9.5 12h5M12 9.5v5"/></svg>
             <code id="faceId">选择字体后生成</code>
           </div>
-          <p class="field-hint">随字体内容与名称变化，避免不同字体互相覆盖表盘。</p>
+          <p class="field-hint">纯数字，随字体内容与名称自动生成，避免不同字体互相覆盖表盘。</p>
         </div>
 
         <div class="feature-panel">
@@ -2391,10 +2391,6 @@ code {
       bytes[offset + 2],
       bytes[offset + 3]
     );
-  }
-
-  function hex8(value) {
-    return (value >>> 0).toString(16).padStart(8, "0");
   }
 
   function truncateUtf8(text, maxBytes) {
@@ -2582,13 +2578,17 @@ code {
       h1 = Math.imul(h1 ^ titleBytes[j], 0x01000193) >>> 0;
       h2 = Math.imul(h2 ^ titleBytes[j], 0x27d4eb2d) >>> 0;
     }
-    return "font-" + hex8(h1) + hex8(h2);
+    // The device requires the face ID to be a numeric string. Fold both hashes
+    // into a positive nine-digit number (100000000–999999999), matching the
+    // scale of the template's original ID and staying well below 2^31.
+    var mixed = Math.imul(h1 ^ h2, 0x9e3779b1) >>> 0;
+    return String(100000000 + (mixed % 900000000));
   }
 
-  function validateAsciiId(id) {
+  function validateNumericId(id) {
     var text = String(id);
-    if (!text || text.length > MAX_META_BYTES || !/^[\x20-\x7e]+$/.test(text)) {
-      fail("INVALID_FACE_ID", "表盘 ID 需为 1–63 个 ASCII 字符。");
+    if (!/^[0-9]{1,19}$/.test(text)) {
+      fail("INVALID_FACE_ID", "表盘 ID 必须为 1–19 位纯数字字符串。");
     }
     return text;
   }
@@ -2725,7 +2725,7 @@ code {
       writeZeroPaddedUtf8(output, 0x68, 64, finalTitle);
     }
     if (settings.id !== undefined) {
-      finalId = validateAsciiId(settings.id);
+      finalId = validateNumericId(settings.id);
       writeZeroPaddedUtf8(output, 0x28, 64, finalId);
     }
 

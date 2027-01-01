@@ -205,7 +205,8 @@ async function main() {
     assert.equal(s.family, "HYWenHei");
     assert.equal(s.style, "85W");
     assert.match(s.glyphs, /10,316/);
-    assert.match(s.faceId, /^font-[0-9a-f]{16}$/);
+    assert.match(s.faceId, /^[1-9][0-9]{8}$/);
+    const defaultTitleId = s.faceId;
     assert.equal(s.generateDisabled, false);
     assert.match(s.status, /字体已就绪/);
     await waitFor(async () => (await snapshot()).fontLoaded, "uploaded font specimen to load");
@@ -215,11 +216,12 @@ async function main() {
     await evaluate(`(() => { const el = document.getElementById("faceTitle"); el.value = "汉仪文黑 85W"; el.dispatchEvent(new Event("input", { bubbles: true })); })()`);
     s = await snapshot();
     assert.equal(s.titleCount, "8 / 21");
-    assert.notEqual(s.faceId, initial.faceId);
+    assert.match(s.faceId, /^[1-9][0-9]{8}$/);
+    assert.notEqual(s.faceId, defaultTitleId);
     await cdp.send("Emulation.setDeviceMetricsOverride", { width: 1440, height: 1430, deviceScaleFactor: 1, mobile: false });
     await sleep(250);
     await screenshot("preview.png");
-    console.log("PASS title edit refreshes counter and fingerprint ID");
+    console.log("PASS title edit refreshes counter and numeric ID");
 
     // 3. Generate using the real button and wait for a ready blob download.
     await evaluate(`document.getElementById("generateBtn").click()`);
@@ -259,7 +261,9 @@ async function main() {
     assert.equal(packed & 0xffffff, fs.statSync(FONT).size);
     assert.equal(face.subarray(0x164, 0x170).toString("ascii"), "lua/font.ttf");
     assert.deepEqual(face.subarray(0x170, 0x170 + fs.statSync(FONT).size), fs.readFileSync(FONT));
-    assert.equal(face.readUInt32LE(0x28) !== 0, true);
+    const idText = face.subarray(0x28, face.indexOf(0, 0x28)).toString("ascii");
+    assert.match(idText, /^[1-9][0-9]{8}$/);
+    assert.equal(idText, s.faceId);
     const titleEnd = face.indexOf(0, 0x68);
     assert.equal(face.subarray(0x68, titleEnd).toString("utf8"), "汉仪文黑 85W");
     assert.equal(face.subarray(-5088).equals(fs.readFileSync(path.join(ROOT, "src", "template.face")).subarray(-5088)), true);
@@ -281,6 +285,7 @@ async function main() {
     }, "second generated result");
     assert.equal(s.download, "arial_字体安装.face");
     assert.equal(s.resultHidden, false);
+    assert.match(s.faceId, /^[1-9][0-9]{8}$/);
     await evaluate(`document.getElementById("downloadLink").click()`);
     const downloadedSmall = await waitFor(() => {
       const files = fs.readdirSync(downloads).filter((name) => name.endsWith(".face"));
@@ -297,6 +302,9 @@ async function main() {
     assert.equal(smallFace.readUInt32LE(0x120 + 8), 0x332034 + delta);
     assert.equal(smallFace.readUInt32LE(0x150) & 0xffffff, smallFont.length);
     assert.deepEqual(smallFace.subarray(0x170, 0x170 + smallFont.length), smallFont);
+    const smallIdText = smallFace.subarray(0x28, smallFace.indexOf(0, 0x28)).toString("ascii");
+    assert.match(smallIdText, /^[1-9][0-9]{8}$/);
+    assert.equal(smallIdText, s.faceId);
     console.log("PASS re-upload and smaller-font download; offsets shifted by", delta, "bytes");
 
     await cdp.send("Emulation.setDeviceMetricsOverride", { width: 390, height: 844, deviceScaleFactor: 1, mobile: true });

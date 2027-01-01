@@ -144,6 +144,11 @@ async function main() {
           ready: document.readyState,
           coreReady: !!window.FontFaceCore,
           templateChars: el("face-template").textContent.trim().length,
+          themePrimary: getComputedStyle(document.documentElement).getPropertyValue("--md-primary").trim(),
+          surfaceColor: style("statusText").color,
+          cardRadius: getComputedStyle(document.querySelector(".upload-card")).borderRadius,
+          buttonRadius: style("generateBtn").borderRadius,
+          buttonBackground: style("generateBtn").backgroundColor,
           dropHidden: el("dropzone").hidden,
           detailsHidden: el("fileDetails").hidden,
           errorHidden: el("fileError").hidden,
@@ -191,6 +196,9 @@ async function main() {
     assert.equal(initial.deviceBadge, "适用设备：小米手环 9 Pro");
     assert.equal(initial.deviceDisplay, "flex");
     assert.equal(initial.templateChars, 4474268);
+    assert.equal(initial.themePrimary, "#006c51");
+    assert.equal(initial.cardRadius, "38px");
+    assert.equal(initial.buttonRadius, "999px");
     assert.equal(initial.dropHidden, false);
     assert.equal(initial.detailsHidden, true);
     assert.equal(initial.generateDisabled, true);
@@ -210,6 +218,7 @@ async function main() {
     assert.equal(s.generateDisabled, false);
     assert.match(s.status, /字体已就绪/);
     await waitFor(async () => (await snapshot()).fontLoaded, "uploaded font specimen to load");
+    await waitFor(async () => (await snapshot()).buttonBackground === "rgb(0, 108, 81)", "enabled button color transition");
     console.log("PASS upload parsed metadata, generated deterministic ID, rendered live preview");
 
     // 2. Edit public metadata and capture the filled-in state.
@@ -286,6 +295,17 @@ async function main() {
     assert.equal(s.download, "arial_字体安装.face");
     assert.equal(s.resultHidden, false);
     assert.match(s.faceId, /^[1-9][0-9]{8}$/);
+
+    // Material state-layer ripple is created on pointer down and cleans itself up.
+    const ripple = JSON.parse(await evaluate(`JSON.stringify((() => {
+      const button = document.getElementById("replaceBtn");
+      button.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, button: 0, clientX: 8, clientY: 8 }));
+      const ink = button.querySelector(".m3-ripple");
+      return ink ? { found: true, hidden: ink.getAttribute("aria-hidden"), position: getComputedStyle(ink).position } : { found: false };
+    })())`));
+    assert.deepEqual(ripple, { found: true, hidden: "true", position: "absolute" });
+    await waitFor(async () => evaluate(`!document.querySelector("#replaceBtn .m3-ripple")`), "Material ripple cleanup");
+    console.log("PASS Material tonal tokens, pill button, large card radius, and state-layer ripple");
     await evaluate(`document.getElementById("downloadLink").click()`);
     const downloadedSmall = await waitFor(() => {
       const files = fs.readdirSync(downloads).filter((name) => name.endsWith(".face"));

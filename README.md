@@ -4,6 +4,8 @@
 
 **适用设备：小米手环 9 Pro**（336 × 480）。
 
+界面采用 **Material Design 3 Expressive**：基于 MD3 色调角色（primary / secondary / tertiary container）的暖色表面与紫绿配色、大圆角与有机形状、胶囊按钮与芯片、强调式缓动和带回弹的弹簧动效，以及按钮与上传区的 Material 状态层涟漪。所有视觉资源均为本地 CSS 与内联 SVG，不加载外部字体、图标 CDN 或脚本。
+
 ![网页预览](preview.png)
 
 ## 直接使用
@@ -48,7 +50,7 @@ font-face-generator/
 │  ├─ build.py                # 把源文件与模板 base64 内联为 index.html
 │  ├─ core.js                 # 纯 JS：TTF 校验、元数据读取、.face 重打包
 │  ├─ app.js                  # 上传、拖拽、预览、生成与下载交互
-│  ├─ styles.css              # 视觉样式与响应式布局
+│  ├─ styles.css              # Material Design 3 Expressive 设计令牌、组件样式与响应式布局
 │  ├─ page.html               # 页面骨架与构建占位符
 │  └─ template.face           # 已包含自动备份逻辑的 .face 模板
 └─ tests/
@@ -75,6 +77,7 @@ node tests/e2e.cjs
 
 - 核心测试覆盖：原模板逐字节重建、目标字体、Arial（更小）、SimHei（更大）、UTF-8 标题截断，以及 OTTO/TTC/WOFF、截断字体、超限文件等错误分支。
 - 浏览器测试会启动无头 Chrome，通过真实文件输入上传 `hywh.ttf`、检查实时预览、修改表盘名称、点击生成并下载，再从下载到的 `.face` 中反向提取并逐字节核对字体；随后还会测试更小字体的偏移重算和无效 OTF 的错误提示。
+- 浏览器测试还会校验 Material Design 3 Expressive 设计令牌已生效（主色、38px 大圆角卡片、999px 胶囊按钮）以及 Material 状态层涟漪的创建与自动清理。
 - 端到端测试默认使用本机 Chrome 与 Windows 字体路径，可用环境变量 `CHROME_PATH`、`FONT_PATH`、`FONT_TEST_DIR` 覆盖。核心测试另外在 Python 侧用 fontTools 对各尺寸生成文件做过独立校验，提取出的字体均能通过校验和检查并完整重存。
 
 ## 输出文件校验摘要

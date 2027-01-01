@@ -377,6 +377,29 @@
 
   els.generateBtn.addEventListener("click", generate);
 
+  function attachRipple(element) {
+    element.addEventListener("pointerdown", function (event) {
+      if (event.button !== 0 || element.disabled) {
+        return;
+      }
+      var rect = element.getBoundingClientRect();
+      var diameter = Math.max(rect.width, rect.height) * 2.2;
+      var ripple = document.createElement("span");
+      ripple.className = "m3-ripple";
+      ripple.setAttribute("aria-hidden", "true");
+      ripple.style.width = diameter + "px";
+      ripple.style.height = diameter + "px";
+      ripple.style.left = event.clientX - rect.left - diameter / 2 + "px";
+      ripple.style.top = event.clientY - rect.top - diameter / 2 + "px";
+      element.appendChild(ripple);
+      ripple.addEventListener("animationend", function () {
+        ripple.remove();
+      }, { once: true });
+    });
+  }
+
+  [els.dropzone, els.replaceBtn, els.generateBtn, els.downloadLink].forEach(attachRipple);
+
   window.addEventListener("pagehide", function () {
     if (state.resultUrl) {
       URL.revokeObjectURL(state.resultUrl);

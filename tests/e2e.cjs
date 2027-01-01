@@ -12,12 +12,52 @@ const path = require("node:path");
 const { spawn } = require("node:child_process");
 const { pathToFileURL } = require("node:url");
 const crypto = require("node:crypto");
+const Core = require("../src/core.js");
+const FacePreview = require("../src/preview.js");
 
 const ROOT = path.resolve(__dirname, "..");
+const TEMPLATE = fs.readFileSync(path.join(ROOT, "src", "template.face"));
 const CHROME = process.env.CHROME_PATH || "C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe";
 const FONT = process.env.FONT_PATH || "C:\\Users\\Administrator\\Desktop\\BiliTerminal-2.9.8fix\\app\\src\\main\\res\\font\\hywh.ttf";
 const SMALL_FONT = path.join(process.env.FONT_TEST_DIR || "C:\\Windows\\Fonts", "arial.ttf");
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+function sha256(bytes) {
+  return crypto.createHash("sha256").update(bytes).digest("hex");
+}
+
+function readResource(bytes, index) {
+  const sec5 = bytes.readUInt32LE(0xa8 + 12 + 5 * 8);
+  const row = sec5 + index * 16;
+  const offset = bytes.readUInt32LE(row + 8);
+  const size = bytes.readUInt32LE(row + 12);
+  const packed = bytes.readUInt32LE(offset);
+  const nameLength = packed >>> 24;
+  const dataLength = packed & 0xffffff;
+  return {
+    offset,
+    size,
+    nameLength,
+    dataLength,
+    name: bytes.subarray(offset + 20, offset + 20 + nameLength).toString("ascii"),
+    data: bytes.subarray(offset + 20 + nameLength, offset + 20 + nameLength + dataLength),
+  };
+}
+
+function parseGeneratedFace(bytes) {
+  assert.equal(bytes.readUInt32LE(0), 0x1234a55a);
+  const previewOffset = bytes.readUInt32LE(0x20);
+  assert.equal(bytes.readUInt32LE(0xa8 + 4), previewOffset);
+  const previewLength = 12 + bytes.readUInt32LE(previewOffset + 8);
+  const preview = bytes.subarray(previewOffset, previewOffset + previewLength);
+  const font = readResource(bytes, 0);
+  const main = readResource(bytes, 1);
+  assert.equal(main.offset, previewOffset + ((previewLength + 3) & ~3));
+  assert.equal(main.offset + main.size, bytes.length);
+  assert.equal(bytes.readUInt32LE(0x120 + 8), main.offset);
+  assert.equal(bytes.readUInt32LE(0x120 + 12), main.size);
+  return { previewOffset, previewLength, preview, font, main };
+}
 
 class CDP {
   constructor(url) {
@@ -135,6 +175,20 @@ async function main() {
       const node = await cdp.send("DOM.querySelector", { nodeId: doc.root.nodeId, selector: "#fileInput" });
       await cdp.send("DOM.setFileInputFiles", { nodeId: node.nodeId, files: [file] });
     }
+    async function setFieldValue(id, value) {
+      await evaluate(`(() => {
+        const el = document.getElementById(${JSON.stringify(id)});
+        el.value = ${JSON.stringify(value)};
+        el.dispatchEvent(new Event("input", { bubbles: true }));
+      })()`);
+    }
+    async function canvasHash() {
+      return evaluate(`(async () => {
+        const data = document.getElementById("facePreviewCanvas").getContext("2d").getImageData(0, 0, 230, 328).data;
+        const digest = await crypto.subtle.digest("SHA-256", data);
+        return Array.from(new Uint8Array(digest)).map((byte) => byte.toString(16).padStart(2, "0")).join("");
+      })()`);
+    }
     async function snapshot() {
       return json(`(() => {
         const el = id => document.getElementById(id);
@@ -143,6 +197,7 @@ async function main() {
           title: document.title,
           ready: document.readyState,
           coreReady: !!window.FontFaceCore,
+          previewApiReady: !!window.FacePreview,
           templateChars: el("face-template").textContent.trim().length,
           themePrimary: getComputedStyle(document.documentElement).getPropertyValue("--md-primary").trim(),
           surfaceColor: style("statusText").color,
@@ -160,6 +215,16 @@ async function main() {
           faceId: el("faceId").textContent,
           titleValue: el("faceTitle").value,
           titleCount: el("titleCount").textContent,
+          developerValue: el("developerName").value,
+          developerCount: el("developerCount").textContent,
+          urlValue: el("previewUrl").value,
+          urlCount: el("urlCount").textContent,
+          hintValue: el("chineseHint").value,
+          hintCount: el("hintCount").textContent,
+          canvasWidth: el("facePreviewCanvas").width,
+          canvasHeight: el("facePreviewCanvas").height,
+          canvasCssWidth: el("facePreviewCanvas").offsetWidth,
+          canvasCssHeight: el("facePreviewCanvas").offsetHeight,
           generateDisabled: el("generateBtn").disabled,
           generateBusy: el("generateBtn").classList.contains("is-busy"),
           status: el("statusText").textContent,
@@ -190,7 +255,7 @@ async function main() {
     await cdp.send("Page.navigate", { url: base });
     const initial = await waitFor(async () => {
       const s = await snapshot();
-      return s.ready === "complete" && s.coreReady ? s : null;
+      return s.ready === "complete" && s.coreReady && s.previewApiReady ? s : null;
     }, "page to load");
     assert.equal(initial.title, "字形工坊 · 小米手环 9 Pro 字体 Face 生成器");
     assert.equal(initial.deviceBadge, "适用设备：小米手环 9 Pro");
@@ -199,6 +264,14 @@ async function main() {
     assert.equal(initial.themePrimary, "#006c51");
     assert.equal(initial.cardRadius, "38px");
     assert.equal(initial.buttonRadius, "999px");
+    assert.equal(initial.developerValue, Core.DEFAULT_DEVELOPER);
+    assert.equal(initial.urlValue, FacePreview.DEFAULT_URL);
+    assert.equal(initial.hintValue, Core.DEFAULT_HINT);
+    assert.equal(initial.developerCount, "7 / 18");
+    assert.equal(initial.urlCount, Array.from(FacePreview.DEFAULT_URL).length + " / 96");
+    assert.equal(initial.hintCount, Array.from(Core.DEFAULT_HINT).length + " / 36");
+    assert.equal(initial.canvasWidth, 230);
+    assert.equal(initial.canvasHeight, 328);
     assert.equal(initial.dropHidden, false);
     assert.equal(initial.detailsHidden, true);
     assert.equal(initial.generateDisabled, true);
@@ -216,10 +289,16 @@ async function main() {
     assert.match(s.faceId, /^[1-9][0-9]{8}$/);
     const defaultTitleId = s.faceId;
     assert.equal(s.generateDisabled, false);
+    assert.equal(s.canvasCssWidth, 230);
+    assert.equal(s.canvasCssHeight, 328);
     assert.match(s.status, /字体已就绪/);
     await waitFor(async () => (await snapshot()).fontLoaded, "uploaded font specimen to load");
     await waitFor(async () => (await snapshot()).buttonBackground === "rgb(0, 108, 81)", "enabled button color transition");
-    console.log("PASS upload parsed metadata, generated deterministic ID, rendered live preview");
+    const defaultPreviewHash = await canvasHash();
+    assert.match(defaultPreviewHash, /^[0-9a-f]{64}$/);
+    const previewDataUrl = await evaluate(`document.getElementById("facePreviewCanvas").toDataURL("image/png")`);
+    fs.writeFileSync(path.join(ROOT, "face-preview.png"), Buffer.from(previewDataUrl.split(",")[1], "base64"));
+    console.log("PASS upload parsed metadata, numeric ID, live preview canvas and default customization");
 
     // 2. Edit public metadata and capture the filled-in state.
     await evaluate(`(() => { const el = document.getElementById("faceTitle"); el.value = "汉仪文黑 85W"; el.dispatchEvent(new Event("input", { bubbles: true })); })()`);
@@ -227,8 +306,8 @@ async function main() {
     assert.equal(s.titleCount, "8 / 21");
     assert.match(s.faceId, /^[1-9][0-9]{8}$/);
     assert.notEqual(s.faceId, defaultTitleId);
-    await cdp.send("Emulation.setDeviceMetricsOverride", { width: 1440, height: 1430, deviceScaleFactor: 1, mobile: false });
-    await sleep(250);
+    await cdp.send("Emulation.setDeviceMetricsOverride", { width: 1440, height: 1750, deviceScaleFactor: 1, mobile: false });
+    await sleep(300);
     await screenshot("preview.png");
     console.log("PASS title edit refreshes counter and numeric ID");
 
@@ -249,7 +328,7 @@ async function main() {
     assert.equal(s.statusClass.includes("is-success"), true);
     assert.equal(cdp.exceptions.length, 0, JSON.stringify(cdp.exceptions));
     console.log("PASS Generate button produced a downloadable blob:", s.resultName);
-    await cdp.send("Emulation.setDeviceMetricsOverride", { width: 1440, height: 1640, deviceScaleFactor: 1, mobile: false });
+    await cdp.send("Emulation.setDeviceMetricsOverride", { width: 1440, height: 1900, deviceScaleFactor: 1, mobile: false });
     await evaluate(`window.scrollTo(0, 0)`);
     await sleep(200);
     await screenshot("preview-result.png");
@@ -261,25 +340,83 @@ async function main() {
     }, "downloaded .face file");
     await sleep(200);
     const face = fs.readFileSync(downloaded);
+    const parsed = parseGeneratedFace(face);
     assert.equal(path.basename(downloaded), "hywh_字体安装.face");
-    assert.equal(face.readUInt32LE(0), 0x1234a55a);
-    assert.equal(face.readUInt32LE(0x20), 0x325a48);
-    assert.equal(face.readUInt32LE(0xa8 + 4), 0x325a48);
+    assert.equal(parsed.previewOffset, 0x325a48);
     const packed = face.readUInt32LE(0x150);
     assert.equal(packed >>> 24, 12);
     assert.equal(packed & 0xffffff, fs.statSync(FONT).size);
     assert.equal(face.subarray(0x164, 0x170).toString("ascii"), "lua/font.ttf");
     assert.deepEqual(face.subarray(0x170, 0x170 + fs.statSync(FONT).size), fs.readFileSync(FONT));
+    assert.equal(parsed.font.offset, 0x150);
+    assert.equal(parsed.font.name, "lua/font.ttf");
+    assert.deepEqual(Buffer.from(parsed.font.data), fs.readFileSync(FONT));
     const idText = face.subarray(0x28, face.indexOf(0, 0x28)).toString("ascii");
     assert.match(idText, /^[1-9][0-9]{8}$/);
     assert.equal(idText, s.faceId);
     const titleEnd = face.indexOf(0, 0x68);
     assert.equal(face.subarray(0x68, titleEnd).toString("utf8"), "汉仪文黑 85W");
-    assert.equal(face.subarray(-5088).equals(fs.readFileSync(path.join(ROOT, "src", "template.face")).subarray(-5088)), true);
-    console.log("PASS downloaded file has expected metadata, script and byte-identical embedded font");
-    console.log("  file:", downloaded, "bytes:", face.length, "sha256:", crypto.createHash("sha256").update(face).digest("hex"));
+    const decodedDefaultPreview = Core.decodePreviewBlock(parsed.preview);
+    assert.equal(decodedDefaultPreview.width, 230);
+    assert.equal(decodedDefaultPreview.height, 328);
+    assert.equal(sha256(Buffer.from(decodedDefaultPreview.rgba)), defaultPreviewHash);
+    const oldTemplatePreviewLength = 12 + TEMPLATE.readUInt32LE(0x325a48 + 8);
+    assert.equal(parsed.preview.equals(TEMPLATE.subarray(0x325a48, 0x325a48 + oldTemplatePreviewLength)), false);
+    const defaultScript = parsed.main.data.toString("utf8");
+    for (const expected of [
+      'local USER_HINT = "' + Core.DEFAULT_HINT + '"',
+      'local USER_DEVELOPER = "' + Core.DEFAULT_DEVELOPER + '"',
+      "小米手环 9 Pro 字体安装器",
+      'text = "安装"',
+      'text = "恢复"',
+      "正在自动备份当前字体",
+      "自动备份失败，已取消安装",
+    ]) {
+      assert.ok(defaultScript.includes(expected), "missing default Chinese installer text: " + expected);
+    }
+    for (const removed of ['text = "Backup"', 'text = "Install"', 'text = "Reset"', "Band 9 Pro font installer"]) {
+      assert.equal(defaultScript.includes(removed), false, "old English UI remains: " + removed);
+    }
+    console.log("PASS downloaded face embeds default URL preview, Chinese installer and byte-identical font");
+    console.log("  file:", downloaded, "bytes:", face.length, "sha256:", sha256(face));
+    if (process.env.E2E_ARTIFACT_DIR) {
+      fs.mkdirSync(process.env.E2E_ARTIFACT_DIR, { recursive: true });
+      fs.writeFileSync(path.join(process.env.E2E_ARTIFACT_DIR, "sample-default.face"), face);
+    }
 
-    // 4. Changing title invalidates the old result; a smaller font regenerates with shifted offsets.
+    // 4. Each customization updates the live bitmap and invalidates the generated file.
+    const custom = {
+      developer: "测试开发者",
+      url: "https://example.com/custom-face/",
+      hint: "这是自定义中文提示，安装前自动备份。",
+    };
+    await setFieldValue("developerName", custom.developer);
+    const developerPreviewHash = await canvasHash();
+    assert.notEqual(developerPreviewHash, defaultPreviewHash);
+    s = await snapshot();
+    assert.equal(s.developerValue, custom.developer);
+    assert.equal(s.developerCount, Array.from(custom.developer).length + " / 18");
+    assert.equal(s.resultHidden, true);
+    assert.match(s.status, /预览或提示已更新/);
+    await setFieldValue("previewUrl", custom.url);
+    const urlPreviewHash = await canvasHash();
+    assert.notEqual(urlPreviewHash, developerPreviewHash);
+    await setFieldValue("chineseHint", custom.hint);
+    const customPreviewHash = await canvasHash();
+    assert.notEqual(customPreviewHash, urlPreviewHash);
+    s = await snapshot();
+    assert.equal(s.urlValue, custom.url);
+    assert.equal(s.urlCount, Array.from(custom.url).length + " / 96");
+    assert.equal(s.hintValue, custom.hint);
+    assert.equal(s.hintCount, Array.from(custom.hint).length + " / 36");
+    assert.equal(s.generateDisabled, false);
+    // Switching back to an earlier field value must restore the same bitmap.
+    await setFieldValue("developerName", Core.DEFAULT_DEVELOPER);
+    await setFieldValue("developerName", custom.developer);
+    assert.equal(await canvasHash(), customPreviewHash);
+    console.log("PASS developer, URL and Chinese hint each re-render the live face preview");
+
+    // 5. Changing title invalidates the old result; a smaller font regenerates with shifted offsets.
     await evaluate(`(() => { const el = document.getElementById("faceTitle"); el.value = "Arial 测试"; el.dispatchEvent(new Event("input", { bubbles: true })); })()`);
     s = await snapshot();
     assert.equal(s.resultHidden, true);
@@ -287,6 +424,10 @@ async function main() {
     s = await upload(SMALL_FONT, "arial.ttf");
     assert.equal(s.errorHidden, true);
     assert.equal(s.family, "Arial");
+    assert.equal(s.developerValue, custom.developer);
+    assert.equal(s.urlValue, custom.url);
+    assert.equal(s.hintValue, custom.hint);
+    assert.equal(await canvasHash(), customPreviewHash);
     await evaluate(`document.getElementById("generateBtn").click()`);
     s = await waitFor(async () => {
       const current = await snapshot();
@@ -316,16 +457,26 @@ async function main() {
     const smallFace = fs.readFileSync(downloadedSmall);
     const smallFont = fs.readFileSync(SMALL_FONT);
     const delta = smallFont.length - 3283784;
-    assert.equal(smallFace.length, 3355700 + delta);
-    assert.equal(smallFace.readUInt32LE(0x20), 0x325a48 + delta);
+    const smallParsed = parseGeneratedFace(smallFace);
+    assert.equal(smallParsed.previewOffset, 0x325a48 + delta);
     assert.equal(smallFace.readUInt32LE(0x11c), 20 + 12 + smallFont.length);
-    assert.equal(smallFace.readUInt32LE(0x120 + 8), 0x332034 + delta);
     assert.equal(smallFace.readUInt32LE(0x150) & 0xffffff, smallFont.length);
-    assert.deepEqual(smallFace.subarray(0x170, 0x170 + smallFont.length), smallFont);
+    assert.deepEqual(Buffer.from(smallParsed.font.data), smallFont);
     const smallIdText = smallFace.subarray(0x28, smallFace.indexOf(0, 0x28)).toString("ascii");
     assert.match(smallIdText, /^[1-9][0-9]{8}$/);
     assert.equal(smallIdText, s.faceId);
-    console.log("PASS re-upload and smaller-font download; offsets shifted by", delta, "bytes");
+    const smallDecodedPreview = Core.decodePreviewBlock(smallParsed.preview);
+    assert.equal(sha256(Buffer.from(smallDecodedPreview.rgba)), customPreviewHash);
+    const customScript = smallParsed.main.data.toString("utf8");
+    assert.ok(customScript.includes('local USER_DEVELOPER = "' + custom.developer + '"'));
+    assert.ok(customScript.includes('local USER_HINT = "' + custom.hint + '"'));
+    assert.equal(customScript.includes('local USER_HINT = "' + Core.DEFAULT_HINT + '"'), false);
+    assert.ok(customScript.includes("小米手环 9 Pro 字体安装器"));
+    assert.equal(smallFace.length, smallParsed.main.offset + smallParsed.main.size);
+    console.log("PASS smaller font with custom developer, URL bitmap and Chinese hint; offsets shifted by", delta, "bytes");
+    if (process.env.E2E_ARTIFACT_DIR) {
+      fs.writeFileSync(path.join(process.env.E2E_ARTIFACT_DIR, "sample-custom.face"), smallFace);
+    }
 
     await cdp.send("Emulation.setDeviceMetricsOverride", { width: 390, height: 844, deviceScaleFactor: 1, mobile: true });
     await evaluate(`window.scrollTo(0, 0)`);
@@ -333,7 +484,7 @@ async function main() {
     await screenshot("preview-mobile.png");
     await cdp.send("Emulation.setDeviceMetricsOverride", { width: 1440, height: 1430, deviceScaleFactor: 1, mobile: false });
 
-    // 5. Invalid uploads show a useful message and disable Generate.
+    // 6. Invalid uploads show a useful message and disable Generate.
     s = await upload(invalidFile, "not-truetype.otf");
     assert.equal(s.errorHidden, false);
     assert.match(s.errorText, /OpenType\/CFF/);

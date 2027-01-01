@@ -17,6 +17,227 @@
   var MAX_FONT_BYTES = 0xffffff;
   var MAX_META_BYTES = 63;
   var UTF8 = new TextEncoder();
+  var DEFAULT_DEVELOPER = "exefuer";
+  var DEFAULT_HINT = "安装前自动备份原字体，安装完成后自动重启。";
+  var INSTALLER_TEMPLATE = `local lvgl = require("lvgl")
+
+local fsRoot = SCRIPT_PATH
+local DEBUG_ENABLE = false
+local USER_HINT = __HINT_LITERAL__
+local USER_DEVELOPER = __DEVELOPER_LITERAL__
+
+local function imgPath(src)
+    return fsRoot .. src
+end
+
+local rootbase = lvgl.Object(nil, {
+    w = lvgl.HOR_RES(),
+    h = lvgl.VER_RES(),
+    bg_color = 0,
+    bg_opa = lvgl.OPA(100),
+    border_width = 0,
+})
+rootbase:clear_flag(lvgl.FLAG.SCROLLABLE)
+rootbase:add_flag(lvgl.FLAG.EVENT_BUBBLE)
+
+local root = lvgl.Object(rootbase, {
+    outline_width = 0,
+    border_width = 0,
+    pad_all = 0,
+    bg_opa = 0,
+    bg_color = 0,
+    align = lvgl.ALIGN.CENTER,
+    w = 336,
+    h = 480
+})
+root:clear_flag(lvgl.FLAG.SCROLLABLE)
+root:add_flag(lvgl.FLAG.EVENT_BUBBLE)
+
+local txt = lvgl.Label(root, {
+    x = 10,
+    y = 10,
+    width = lvgl.HOR_RES() - 20,
+    text = "小米手环 9 Pro 字体安装器",
+    text_color = '#8b8bd3',
+    text_font = lvgl.Font("MiSans-Regular", 22),
+    text_align = lvgl.ALIGN.TOP_LEFT,
+})
+
+local str = '小米手环 9 Pro 字体安装器\\n' .. USER_HINT .. '\\n'
+local function addText(s2)
+    str = str .. s2 .. '\\n'
+    txt:set { text = str }
+end
+
+addText('')
+
+local tmpLogFile = '/data/tmp.log'
+if DEBUG_ENABLE then
+    tmpLogFile = '/home/tmp.log'
+end
+
+local function runCmd(cmd)
+    addText('> ' .. cmd)
+    os.execute(cmd .. " > " .. tmpLogFile)
+    local out = ''
+    for f in io.lines(tmpLogFile) do
+        out = out .. f .. '\\n'
+    end
+    if out ~= '' then
+        addText(out)
+    end
+end
+
+local res_name = 'font.ttf'
+local fontNames = {
+    "MiSans-Demibold.ttf",
+    "MiSans-Medium.ttf",
+    "MiSans-Regular.ttf",
+}
+
+local function fileExists(path)
+    local file = io.open(path, "rb")
+    if file ~= nil then
+        file:close()
+        return true
+    end
+    return false
+end
+
+local function hasBackup()
+    for i = 1, #fontNames do
+        if not fileExists(imgPath(fontNames[i])) then
+            return false
+        end
+    end
+    return true
+end
+
+local function doMuiltCommand(cmds)
+    for i = 1, #cmds do
+        local cmd = cmds[i]
+        if cmd == 'waitfor' then
+            addText('命令执行完成，即将重启')
+        else
+            runCmd(cmd)
+        end
+    end
+    addText('执行完成')
+end
+
+local installFlag = false
+local resetFlag = false
+
+local function backup()
+    addText('正在自动备份当前字体')
+    local cmds = {
+        "mkdir -p /systemrw",
+        "mount -t yaffs -o rw /dev/nand_system /systemrw",
+    }
+    for i = 1, #fontNames do
+        cmds[#cmds + 1] = "cp /systemrw/font/" .. fontNames[i] .. " " .. imgPath(fontNames[i])
+    end
+    cmds[#cmds + 1] = "umount /systemrw"
+    doMuiltCommand(cmds)
+end
+
+local function install()
+    if installFlag then
+        addText('已执行过，无需重复操作')
+        return
+    end
+    installFlag = true
+    local newPath = imgPath(res_name)
+
+    if not hasBackup() then
+        backup()
+        if not hasBackup() then
+            addText('自动备份失败，已取消安装')
+            installFlag = false
+            return
+        end
+    end
+
+    addText('正在安装字体，请稍候')
+    local cmds = {
+        "mkdir -p /systemrw",
+        "mount -t yaffs -o rw /dev/nand_system /systemrw",
+        "mount -t yaffs -o remount,rw /dev/nand_system /system",
+    }
+    for i = 1, #fontNames do
+        cmds[#cmds + 1] = "cp " .. newPath .. " /systemrw/font/" .. fontNames[i]
+    end
+    for i = 1, #fontNames do
+        cmds[#cmds + 1] = "cp " .. newPath .. " /system/font/" .. fontNames[i]
+    end
+    cmds[#cmds + 1] = "waitfor"
+    cmds[#cmds + 1] = "waitfor"
+    cmds[#cmds + 1] = "waitfor"
+    cmds[#cmds + 1] = "waitfor"
+    cmds[#cmds + 1] = "reboot"
+    doMuiltCommand(cmds)
+end
+
+local function reset()
+    if resetFlag then
+        addText('已执行过，无需重复操作')
+        return
+    end
+    if not hasBackup() then
+        addText('未找到备份，请先点击「安装」')
+        return
+    end
+    resetFlag = true
+    addText('正在恢复原字体，请稍候')
+    local cmds = {
+        "mkdir -p /systemrw",
+        "mount -t yaffs -o rw /dev/nand_system /systemrw",
+    }
+    for i = 1, #fontNames do
+        cmds[#cmds + 1] = "cp " .. imgPath(fontNames[i]) .. " /systemrw/font/" .. fontNames[i]
+    end
+    cmds[#cmds + 1] = "waitfor"
+    cmds[#cmds + 1] = "waitfor"
+    cmds[#cmds + 1] = "waitfor"
+    cmds[#cmds + 1] = "waitfor"
+    cmds[#cmds + 1] = "reboot"
+    doMuiltCommand(cmds)
+end
+
+local resetWd = lvgl.Label(root, {
+    text = "恢复",
+    text_color = '#eeeeee',
+    text_font = lvgl.Font("MiSans-Regular", 22),
+    x = 84,
+    y = 430,
+})
+resetWd:add_flag(lvgl.FLAG.CLICKABLE)
+resetWd:onevent(lvgl.EVENT.CLICKED, function(obj, code)
+    reset()
+end)
+
+local installWd = lvgl.Label(root, {
+    text = "安装",
+    text_color = '#eeeeee',
+    text_font = lvgl.Font("MiSans-Regular", 22),
+    x = 210,
+    y = 430,
+})
+installWd:add_flag(lvgl.FLAG.CLICKABLE)
+installWd:onevent(lvgl.EVENT.CLICKED, function(obj, code)
+    install()
+end)
+
+local credit = lvgl.Label(root, {
+    x = 10,
+    y = 452,
+    width = lvgl.HOR_RES() - 20,
+    text = "@" .. USER_DEVELOPER,
+    text_color = '#666666',
+    text_font = lvgl.Font("MiSans-Regular", 12),
+    text_align = lvgl.ALIGN.TOP_LEFT,
+})
+`;
 
   class FaceGenerationError extends Error {
     constructor(code, message) {
@@ -28,6 +249,154 @@
 
   function fail(code, message) {
     throw new FaceGenerationError(code, message);
+  }
+
+  function cleanSingleLine(value) {
+    return String(value === undefined || value === null ? "" : value)
+      .replace(/\0/g, "")
+      .replace(/[\r\n\t]+/g, " ")
+      .replace(/\s+/g, " ")
+      .trim();
+  }
+
+  function luaStringLiteral(value) {
+    return '"' + value.replace(/\\/g, "\\\\").replace(/"/g, '\\"') + '"';
+  }
+
+  function buildInstallerScript(developerInput, hintInput) {
+    var developer = cleanSingleLine(developerInput) || DEFAULT_DEVELOPER;
+    var hint = cleanSingleLine(hintInput) || DEFAULT_HINT;
+    return INSTALLER_TEMPLATE.replace(/__HINT_LITERAL__|__DEVELOPER_LITERAL__/g, function (token) {
+      return token === "__HINT_LITERAL__" ? luaStringLiteral(hint) : luaStringLiteral(developer);
+    });
+  }
+
+  /**
+   * Encode RGBA pixels into the template's preview format:
+   * 12-byte Vela resource header + RLEReversed BGRA32 stream (pixel type 4).
+   */
+  function encodePreviewBlock(width, height, input) {
+    var rgba = asBytes(input);
+    if (!(width > 0 && height > 0 && width <= 0xffff && height <= 0xffff)) {
+      fail("INVALID_PREVIEW", "预览图尺寸无效。");
+    }
+    var pixels = width * height;
+    if (rgba.length !== pixels * 4) {
+      fail("INVALID_PREVIEW", "预览图像素数量与尺寸不一致。");
+    }
+    var raw = new Uint8Array(pixels * 4);
+    for (var source = 0, target = 0; source < rgba.length; source += 4, target += 4) {
+      raw[target] = rgba[source + 2];
+      raw[target + 1] = rgba[source + 1];
+      raw[target + 2] = rgba[source];
+      raw[target + 3] = rgba[source + 3];
+    }
+    var words = new Uint32Array(raw.buffer, raw.byteOffset, pixels);
+    var compressed = new Uint8Array(raw.length + Math.ceil(pixels / 127) + 16);
+    var cursor = 0;
+    var index = 0;
+    while (index < pixels) {
+      var run = 1;
+      while (run < 127 && index + run < pixels && words[index + run] === words[index]) {
+        run++;
+      }
+      if (run >= 2) {
+        compressed[cursor++] = run;
+        compressed.set(raw.subarray(index * 4, index * 4 + 4), cursor);
+        cursor += 4;
+        index += run;
+        continue;
+      }
+      var literalStart = index;
+      while (index < pixels && index - literalStart < 127) {
+        var nextRun = 1;
+        while (nextRun < 127 && index + nextRun < pixels && words[index + nextRun] === words[index]) {
+          nextRun++;
+        }
+        if (nextRun >= 2) {
+          break;
+        }
+        index++;
+      }
+      var literalCount = index - literalStart;
+      compressed[cursor++] = 0x80 | literalCount;
+      compressed.set(raw.subarray(literalStart * 4, index * 4), cursor);
+      cursor += literalCount * 4;
+    }
+
+    var streamLength = 8 + cursor;
+    var block = new Uint8Array(12 + streamLength);
+    var blockView = viewOf(block);
+    block[0] = 0;
+    block[1] = 4;
+    blockView.setUint16(4, width, true);
+    blockView.setUint16(6, height, true);
+    blockView.setUint32(8, streamLength, true);
+    block.set([0xe0, 0x21, 0xa5, 0x5a], 12);
+    blockView.setUint32(16, (raw.length * 16 + 4) >>> 0, true);
+    block.set(compressed.subarray(0, cursor), 20);
+    return block;
+  }
+
+  /**
+   * Decode a preview block back to RGBA. Primarily used for verification.
+   */
+  function decodePreviewBlock(input) {
+    var block = asBytes(input);
+    if (block.length < 20 || block[0] !== 0 || block[1] !== 4) {
+      fail("INVALID_PREVIEW", "不是受支持的 BGRA32 RLE 预览图。");
+    }
+    var blockView = viewOf(block);
+    var width = blockView.getUint16(4, true);
+    var height = blockView.getUint16(6, true);
+    var streamLength = blockView.getUint32(8, true);
+    if (streamLength !== block.length - 12 || block[12] !== 0xe0 || block[13] !== 0x21 || block[14] !== 0xa5 || block[15] !== 0x5a) {
+      fail("INVALID_PREVIEW", "预览图 RLE 头无效。");
+    }
+    var meta = blockView.getUint32(16, true);
+    var rawLength = (meta - 4) / 16;
+    if ((meta & 0xf) !== 4 || rawLength !== width * height * 4) {
+      fail("INVALID_PREVIEW", "预览图像素长度不一致。");
+    }
+    var raw = new Uint8Array(rawLength);
+    var position = 20;
+    var output = 0;
+    while (position < block.length) {
+      var control = block[position++];
+      if (control === 0) {
+        fail("INVALID_PREVIEW", "预览图 RLE 控制字节无效。");
+      }
+      var count = control & 0x7f;
+      if (control & 0x80) {
+        var byteCount = count * 4;
+        if (position + byteCount > block.length) {
+          fail("INVALID_PREVIEW", "预览图 RLE literal 数据不完整。");
+        }
+        raw.set(block.subarray(position, position + byteCount), output);
+        position += byteCount;
+        output += byteCount;
+      } else {
+        if (position + 4 > block.length) {
+          fail("INVALID_PREVIEW", "预览图 RLE repeat 数据不完整。");
+        }
+        for (var repeat = 0; repeat < count; repeat++) {
+          raw.set(block.subarray(position, position + 4), output);
+          output += 4;
+        }
+        position += 4;
+      }
+    }
+    if (output !== rawLength) {
+      fail("INVALID_PREVIEW", "预览图像素数量不一致。");
+    }
+    var rgba = new Uint8Array(rawLength);
+    for (var offset = 0; offset < rawLength; offset += 4) {
+      rgba[offset] = raw[offset + 2];
+      rgba[offset + 1] = raw[offset + 1];
+      rgba[offset + 2] = raw[offset];
+      rgba[offset + 3] = raw[offset + 3];
+    }
+    return { width: width, height: height, rgba: rgba };
   }
 
   function asBytes(input) {
@@ -341,19 +710,33 @@
     if (previewOffset >= mainRow.payloadOffset || mainRow.payloadOffset + mainRow.payloadSize !== template.length) {
       fail("BAD_TEMPLATE", "内置模板的尾资源偏移不符合预期。");
     }
+    if (previewOffset + 12 > mainRow.payloadOffset) {
+      fail("BAD_TEMPLATE", "内置模板的预览图头不完整。");
+    }
+    var previewSize = 12 + readU32LE(view, previewOffset + 8);
+    if (previewSize < 20 || previewSize > mainRow.payloadOffset - previewOffset || mainRow.payloadOffset - previewOffset - previewSize > 3) {
+      fail("BAD_TEMPLATE", "内置模板的预览图长度不符合预期。");
+    }
     return {
       view: view,
       fontRow: fontRow,
       mainRow: mainRow,
       previewOffset: previewOffset,
+      previewSize: previewSize,
     };
+  }
+
+  function align4(size) {
+    return (size + 3) & ~3;
   }
 
   /**
    * Build a complete .face whose lua/font.ttf is exactly the supplied font.
    *
-   * The template's preview and Lua installer are kept byte-for-byte. Only the
-   * absolute offsets after the font entry are shifted to match its new size.
+   * Optional settings:
+   * - preview: a complete BGRA32 RLE preview block (230 × 328).
+   * - installer: { developer, hint } to rebuild the Chinese Lua installer.
+   * Without those settings the template's preview and script are kept intact.
    */
   function generateFace(templateInput, fontInput, options) {
     var template = asBytes(templateInput);
@@ -364,6 +747,7 @@
     var view = layout.view;
     var fontRow = layout.fontRow;
     var mainRow = layout.mainRow;
+    var previewOffset = layout.previewOffset;
     var nameLength = fontRow.nameLength;
     var newEntrySize = 20 + nameLength + font.length;
     if (font.length > 0xffffff || newEntrySize > 0xffffffff) {
@@ -371,14 +755,64 @@
     }
     var oldEntryEnd = fontRow.payloadOffset + fontRow.payloadSize;
     var delta = newEntrySize - fontRow.payloadSize;
-    var outputLength = template.length + delta;
-    if (outputLength < 0 || outputLength > 0xffffffff) {
+
+    var previewBytes;
+    if (settings.preview !== undefined) {
+      previewBytes = asBytes(settings.preview);
+      var decodedPreview = decodePreviewBlock(previewBytes);
+      if (decodedPreview.width !== 230 || decodedPreview.height !== 328) {
+        fail("INVALID_PREVIEW", "预览图尺寸必须为 230 × 328。");
+      }
+    } else {
+      previewBytes = template.subarray(previewOffset, previewOffset + layout.previewSize);
+    }
+    var previewPaddedLength = align4(previewBytes.length);
+
+    var developer = null;
+    var hint = null;
+    var mainData;
+    if (settings.installer !== undefined && settings.installer !== null) {
+      developer = cleanSingleLine(settings.installer.developer) || DEFAULT_DEVELOPER;
+      hint = cleanSingleLine(settings.installer.hint) || DEFAULT_HINT;
+      mainData = UTF8.encode(buildInstallerScript(developer, hint));
+      while ((20 + mainRow.nameLength + mainData.length) % 4 !== 0) {
+        var padded = new Uint8Array(mainData.length + 1);
+        padded.set(mainData);
+        padded[mainData.length] = 0x0a;
+        mainData = padded;
+      }
+    } else {
+      var mainDataStart = mainRow.payloadOffset + 20 + mainRow.nameLength;
+      mainData = template.subarray(mainDataStart, mainDataStart + mainRow.dataLength);
+    }
+    if (mainData.length > 0xffffff) {
+      fail("SCRIPT_TOO_LARGE", "自定义安装提示过长，无法写入安装脚本。");
+    }
+    var newMainSize = 20 + mainRow.nameLength + mainData.length;
+    var mainEntry = new Uint8Array(newMainSize);
+    var mainView = viewOf(mainEntry);
+    mainView.setUint32(0, (mainRow.nameLength * 0x1000000 + mainData.length) >>> 0, true);
+    mainEntry.set(template.subarray(mainRow.payloadOffset + 20, mainRow.payloadOffset + 20 + mainRow.nameLength), 20);
+    mainEntry.set(mainData, 20 + mainRow.nameLength);
+    if (settings.installer === undefined || settings.installer === null) {
+      // Preserve the exact original entry bytes when no installer override is requested.
+      mainEntry.set(template.subarray(mainRow.payloadOffset, mainRow.payloadOffset + mainRow.payloadSize));
+    }
+
+    // Layout: prefix | new font entry | fixed middle (padding/orphan) | preview | main.lua.
+    var between = template.subarray(oldEntryEnd, previewOffset);
+    var newPreviewOffset = fontRow.payloadOffset + newEntrySize + between.length;
+    var newMainOffset = newPreviewOffset + previewPaddedLength;
+    var outputLength = newMainOffset + mainEntry.length;
+    if (newMainOffset > 0xffffffff || outputLength > 0xffffffff) {
       fail("OUTPUT_RANGE", "生成的 .face 大小超出范围。");
     }
 
     var output = new Uint8Array(outputLength);
     output.set(template.subarray(0, fontRow.payloadOffset), 0);
-    output.set(template.subarray(oldEntryEnd), fontRow.payloadOffset + newEntrySize);
+    output.set(template.subarray(oldEntryEnd, previewOffset), fontRow.payloadOffset + newEntrySize);
+    output.set(previewBytes, newPreviewOffset);
+    output.set(mainEntry, newMainOffset);
     var outView = viewOf(output);
     var newPacked = (nameLength * 0x1000000 + font.length) >>> 0;
     outView.setUint32(fontRow.payloadOffset, newPacked, true);
@@ -386,12 +820,12 @@
     output.set(template.subarray(fontRow.payloadOffset + 20, fontRow.payloadOffset + 20 + nameLength), fontRow.payloadOffset + 20);
     output.set(font, fontRow.payloadOffset + 20 + nameLength);
 
-    // The font row's packed entry now occupies a different number of bytes.
+    // Rewrite lengths/offsets for both moving tail resources.
     outView.setUint32(fontRow.rowOffset + 12, newEntrySize, true);
-    // Every resource physically after the font moves by the same delta.
-    outView.setUint32(mainRow.rowOffset + 8, mainRow.payloadOffset + delta, true);
-    outView.setUint32(0x20, layout.previewOffset + delta, true);
-    outView.setUint32(HEADER_SIZE + 4, layout.previewOffset + delta, true);
+    outView.setUint32(mainRow.rowOffset + 8, newMainOffset, true);
+    outView.setUint32(mainRow.rowOffset + 12, newMainSize, true);
+    outView.setUint32(0x20, newPreviewOffset, true);
+    outView.setUint32(HEADER_SIZE + 4, newPreviewOffset, true);
 
     var finalTitle = cleanMetaText(new TextDecoder().decode(template.subarray(0x68, 0xa8)).replace(/\0.*$/, ""));
     var finalId = new TextDecoder().decode(template.subarray(0x28, 0x68)).replace(/\0.*$/, "");
@@ -412,16 +846,27 @@
       fontSize: font.length,
       generatedSize: output.length,
       delta: delta,
+      previewSize: previewBytes.length,
+      previewOffset: newPreviewOffset,
+      mainOffset: newMainOffset,
+      mainScriptSize: mainData.length,
+      developer: developer,
+      hint: hint,
     };
   }
 
   return {
     MAX_FONT_BYTES: MAX_FONT_BYTES,
     MAX_META_BYTES: MAX_META_BYTES,
+    DEFAULT_DEVELOPER: DEFAULT_DEVELOPER,
+    DEFAULT_HINT: DEFAULT_HINT,
     FaceGenerationError: FaceGenerationError,
     inspectTrueType: inspectTrueType,
     generateFace: generateFace,
     buildFaceId: buildFaceId,
+    buildInstallerScript: buildInstallerScript,
+    encodePreviewBlock: encodePreviewBlock,
+    decodePreviewBlock: decodePreviewBlock,
     truncateUtf8: truncateUtf8,
     utf8ByteLength: utf8ByteLength,
   };

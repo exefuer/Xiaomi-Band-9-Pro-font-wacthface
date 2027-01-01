@@ -2,6 +2,7 @@
   "use strict";
 
   var Core = window.FontFaceCore;
+  var FacePreview = window.FacePreview;
   var byId = function (id) {
     return document.getElementById(id);
   };
@@ -23,6 +24,13 @@
     faceTitle: byId("faceTitle"),
     titleCount: byId("titleCount"),
     faceId: byId("faceId"),
+    developerName: byId("developerName"),
+    developerCount: byId("developerCount"),
+    previewUrl: byId("previewUrl"),
+    urlCount: byId("urlCount"),
+    chineseHint: byId("chineseHint"),
+    hintCount: byId("hintCount"),
+    facePreviewCanvas: byId("facePreviewCanvas"),
     generateBtn: byId("generateBtn"),
     statusText: byId("statusText"),
     resultCard: byId("resultCard"),
@@ -143,6 +151,42 @@
     els.faceId.textContent = Core.buildFaceId(state.fontBytes, normalizedTitle());
   }
 
+  function cleanCustomText(value, fallback) {
+    var text = String(value || "").replace(/\0/g, "").replace(/\s+/g, " ").trim();
+    return text || fallback;
+  }
+
+  function normalizedDeveloper() {
+    return Array.from(cleanCustomText(els.developerName.value, Core.DEFAULT_DEVELOPER)).slice(0, 18).join("");
+  }
+
+  function normalizedUrl() {
+    return Array.from(cleanCustomText(els.previewUrl.value, FacePreview.DEFAULT_URL)).slice(0, 96).join("");
+  }
+
+  function normalizedHint() {
+    return Array.from(cleanCustomText(els.chineseHint.value, Core.DEFAULT_HINT)).slice(0, 36).join("");
+  }
+
+  function updateCustomizationCounters() {
+    els.developerCount.textContent = Array.from(els.developerName.value).length + " / 18";
+    els.urlCount.textContent = Array.from(els.previewUrl.value).length + " / 96";
+    els.hintCount.textContent = Array.from(els.chineseHint.value).length + " / 36";
+  }
+
+  function currentPreviewOptions() {
+    return {
+      developer: normalizedDeveloper(),
+      url: normalizedUrl(),
+      hint: normalizedHint(),
+    };
+  }
+
+  function renderFacePreview() {
+    var context = els.facePreviewCanvas.getContext("2d", { willReadFrequently: true });
+    FacePreview.draw(context, currentPreviewOptions());
+  }
+
   function safeOutputName(originalName) {
     var withoutExtension = originalName.replace(/\.[^.]+$/, "");
     if (!withoutExtension.trim()) {
@@ -221,7 +265,8 @@
     els.generateBtn.disabled = false;
     updateTitleCounter();
     updateIdPreview();
-    setStatus("字体已就绪，确认名称后即可生成", "");
+    renderFacePreview();
+    setStatus("字体已就绪，确认预览与提示后即可生成", "");
     loadPreviewFont(bytes, info);
   }
 
@@ -275,7 +320,18 @@
       var template = loadTemplateBytes();
       var title = normalizedTitle();
       var id = Core.buildFaceId(state.fontBytes, title);
-      var result = Core.generateFace(template, state.fontBytes, { title: title, id: id });
+      var customization = currentPreviewOptions();
+      renderFacePreview();
+      var previewBlock = FacePreview.encodeCanvas(els.facePreviewCanvas);
+      var result = Core.generateFace(template, state.fontBytes, {
+        title: title,
+        id: id,
+        preview: previewBlock,
+        installer: {
+          developer: customization.developer,
+          hint: customization.hint,
+        },
+      });
       var blob = new Blob([result.bytes], { type: "application/octet-stream" });
       state.resultUrl = URL.createObjectURL(blob);
       state.resultName = safeOutputName(state.file.name);
@@ -288,7 +344,7 @@
         ? numberFormat.format(result.fontInfo.numGlyphs) + " 个"
         : "—";
       els.resultCard.hidden = false;
-      setStatus("打包完成，点击下方按钮保存文件", "success");
+      setStatus("打包完成，预览图、中文提示与安装器已写入", "success");
     } catch (error) {
       clearGenerated();
       setStatus(errorMessage(error), "error");
@@ -367,12 +423,27 @@
   els.faceTitle.addEventListener("input", function () {
     updateTitleCounter();
     updateIdPreview();
+    if (state.fontBytes) {
+      if (state.resultUrl) {
+        clearGenerated();
+      }
+      setStatus("名称已更新，请重新生成 .face", "");
+    }
+  });
+
+  function handleCustomizationInput() {
+    updateCustomizationCounters();
+    renderFacePreview();
     if (state.resultUrl) {
       clearGenerated();
       if (state.fontBytes) {
-        setStatus("名称已更新，请重新生成 .face", "");
+        setStatus("预览或提示已更新，请重新生成 .face", "");
       }
     }
+  }
+
+  [els.developerName, els.previewUrl, els.chineseHint].forEach(function (input) {
+    input.addEventListener("input", handleCustomizationInput);
   });
 
   els.generateBtn.addEventListener("click", generate);
@@ -407,4 +478,6 @@
   });
 
   updateTitleCounter();
+  updateCustomizationCounters();
+  renderFacePreview();
 })();

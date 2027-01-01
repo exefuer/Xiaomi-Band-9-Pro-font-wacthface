@@ -16,6 +16,7 @@ def main() -> None:
     page = (SRC / "page.html").read_text(encoding="utf-8")
     styles = (SRC / "styles.css").read_text(encoding="utf-8").strip()
     core = (SRC / "core.js").read_text(encoding="utf-8").strip()
+    preview = (SRC / "preview.js").read_text(encoding="utf-8").strip()
     app = (SRC / "app.js").read_text(encoding="utf-8").strip()
     template = (SRC / "template.face").read_bytes()
 
@@ -27,6 +28,7 @@ def main() -> None:
         "/*__STYLES__*/": styles,
         "__TEMPLATE_B64__": encoded,
         "/*__CORE_JS__*/": core,
+        "/*__PREVIEW_JS__*/": preview,
         "/*__APP_JS__*/": app,
     }
     for needle, value in replacements.items():
@@ -35,7 +37,7 @@ def main() -> None:
             raise SystemExit(f"Expected one {needle!r} placeholder, found {count}")
         page = page.replace(needle, value)
 
-    for leftover in ("__STYLES__", "__TEMPLATE_B64__", "__CORE_JS__", "__APP_JS__"):
+    for leftover in ("__STYLES__", "__TEMPLATE_B64__", "__CORE_JS__", "__PREVIEW_JS__", "__APP_JS__"):
         if leftover in page:
             raise SystemExit(f"Unresolved placeholder: {leftover}")
     if page.lower().count("</script>") != (SRC / "page.html").read_text(encoding="utf-8").lower().count("</script>"):

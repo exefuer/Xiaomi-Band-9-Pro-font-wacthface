@@ -116,6 +116,123 @@ test("face IDs are deterministic, change with font/title, and reject non-numeric
   }
 });
 
+test("BGRA32 preview codec round-trips pixels and validates malformed blocks", () => {
+  const width = 230;
+  const height = 328;
+  const rgba = new Uint8Array(width * height * 4);
+  for (let y = 0; y < height; y++) {
+    for (let x = 0; x < width; x++) {
+      const offset = (y * width + x) * 4;
+      const inside = Math.pow(x - 115, 2) / Math.pow(108, 2) + Math.pow(y - 164, 2) / Math.pow(153, 2) <= 1;
+      if (inside) {
+        rgba[offset] = (x * 3) & 255;
+        rgba[offset + 1] = (y * 2) & 255;
+        rgba[offset + 2] = (x + y) & 255;
+        rgba[offset + 3] = y < 30 ? 0 : 255;
+      }
+    }
+  }
+  const block = Buffer.from(core.encodePreviewBlock(width, height, rgba));
+  assert.equal(block[0], 0);
+  assert.equal(block[1], 4);
+  assert.equal(block.readUInt16LE(4), width);
+  assert.equal(block.readUInt16LE(6), height);
+  assert.equal(block.readUInt32LE(8), block.length - 12);
+  assert.equal(Buffer.from(block.subarray(12, 16)).toString("hex"), "e021a55a");
+  assert.equal(block.readUInt32LE(16), ((width * height * 4) * 16 + 4) >>> 0);
+  const decoded = core.decodePreviewBlock(block);
+  assert.equal(decoded.width, width);
+  assert.equal(decoded.height, height);
+  assert.deepEqual(Buffer.from(decoded.rgba), Buffer.from(rgba));
+  expectError(() => core.decodePreviewBlock(block.subarray(0, block.length - 1)), "INVALID_PREVIEW");
+  expectError(() => core.decodePreviewBlock(block.subarray(0, 16)), "INVALID_PREVIEW");
+  expectError(() => core.encodePreviewBlock(8, 4, new Uint8Array(8)), "INVALID_PREVIEW");
+
+  // The old template preview uses the same legacy BGRA32 RLE encoding.
+  const oldPreview = TEMPLATE.subarray(originalPreviewOffset, originalPreviewOffset + 12 + u32le(TEMPLATE, originalPreviewOffset + 8));
+  const oldDecoded = core.decodePreviewBlock(oldPreview);
+  assert.equal(oldDecoded.width, 230);
+  assert.equal(oldDecoded.height, 328);
+  const reencoded = core.encodePreviewBlock(230, 328, oldDecoded.rgba);
+  assert.deepEqual(Buffer.from(core.decodePreviewBlock(reencoded).rgba), Buffer.from(oldDecoded.rgba));
+});
+
+test("custom preview and Chinese installer are embedded with recomputed offsets", () => {
+  const target = fs.readFileSync(HYW);
+  const oldPreviewLength = 12 + u32le(TEMPLATE, originalPreviewOffset + 8);
+  const oldDecoded = core.decodePreviewBlock(TEMPLATE.subarray(originalPreviewOffset, originalPreviewOffset + oldPreviewLength));
+  const changedRgba = Buffer.from(oldDecoded.rgba);
+  const changedPixel = (160 * 230 + 115) * 4;
+  changedRgba[changedPixel] = 12;
+  changedRgba[changedPixel + 1] = 200;
+  changedRgba[changedPixel + 2] = 150;
+  changedRgba[changedPixel + 3] = 255;
+  const preview = Buffer.from(core.encodePreviewBlock(230, 328, changedRgba));
+  assert.equal(preview.equals(TEMPLATE.subarray(originalPreviewOffset, originalPreviewOffset + oldPreviewLength)), false);
+
+  const developer = "测试开发者";
+  const hint = "安装前请阅读中文提示，确认后自动备份。";
+  const result = core.generateFace(TEMPLATE, target, {
+    title: "中文字体安装器",
+    id: "123456789",
+    preview,
+    installer: { developer, hint },
+  });
+  const out = Buffer.from(result.bytes);
+  assert.equal(result.previewSize, preview.length);
+  assert.equal(result.developer, developer);
+  assert.equal(result.hint, hint);
+  assert.equal(result.previewOffset, u32le(out, 0x20));
+  assert.equal(result.previewOffset, u32le(out, 0xa8 + 4));
+  assert.deepEqual(out.subarray(result.previewOffset, result.previewOffset + preview.length), preview);
+  const previewPadded = (preview.length + 3) & ~3;
+  assert.ok(out.subarray(result.previewOffset + preview.length, result.previewOffset + previewPadded).every((value) => value === 0));
+
+  const fontResource = readResource(out, templateSec5, 0);
+  assert.deepEqual(fontResource.data, target);
+  const mainResource = readResource(out, templateSec5, 1);
+  assert.equal(mainResource.name, "lua/main.lua");
+  assert.equal(mainResource.offset, result.mainOffset);
+  assert.equal(mainResource.offset, result.previewOffset + previewPadded);
+  assert.equal(mainResource.size, result.mainScriptSize + 20 + 12);
+  assert.equal(mainResource.dataLength, result.mainScriptSize);
+  assert.equal((20 + 12 + mainResource.dataLength) % 4, 0);
+  assert.equal(mainResource.offset + mainResource.size, out.length);
+  assert.equal(u32le(out, templateSec5 + 16 + 8), result.mainOffset);
+  assert.equal(u32le(out, templateSec5 + 16 + 12), mainResource.size);
+
+  const script = mainResource.data.toString("utf8");
+  for (const expected of [
+    'local USER_HINT = "' + hint + '"',
+    'local USER_DEVELOPER = "' + developer + '"',
+    "小米手环 9 Pro 字体安装器",
+    'text = "安装"',
+    'text = "恢复"',
+    "正在自动备份当前字体",
+    "自动备份失败，已取消安装",
+    "正在安装字体，请稍候",
+    "正在恢复原字体，请稍候",
+    "未找到备份，请先点击「安装」",
+  ]) {
+    assert.ok(script.includes(expected), "missing localized script text: " + expected);
+  }
+  for (const removed of ['text = "Backup"', 'text = "Install"', 'text = "Reset"', "Band 9 Pro font installer"]) {
+    assert.equal(script.includes(removed), false, "old English UI remains: " + removed);
+  }
+
+  const escaped = core.buildInstallerScript('A"B\\C', '提示"x\\y');
+  assert.ok(escaped.includes('A\\"B\\\\C'));
+  assert.ok(escaped.includes('提示\\"x\\\\y'));
+  const fallback = core.buildInstallerScript("   ", "\n");
+  assert.ok(fallback.includes('local USER_HINT = "' + core.DEFAULT_HINT + '"'));
+  assert.ok(fallback.includes('local USER_DEVELOPER = "' + core.DEFAULT_DEVELOPER + '"'));
+  expectError(
+    () => core.generateFace(TEMPLATE, target, { preview: core.encodePreviewBlock(8, 4, new Uint8Array(8 * 4 * 4)) }),
+    "INVALID_PREVIEW",
+    /230 × 328/
+  );
+});
+
 for (const sample of [
   { name: "arial.ttf", relative: true },
   { name: "simhei.ttf", relative: true },

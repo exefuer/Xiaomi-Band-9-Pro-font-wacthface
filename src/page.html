@@ -159,6 +159,18 @@
             <div id="specimenMain" class="specimen-main">Handcrafted 0123456789</div>
             <div id="specimenSub" class="specimen-sub">让每一次点亮，都有自己的字形。</div>
           </div>
+
+          <div class="face-preview-panel" aria-labelledby="facePreviewTitle">
+            <div class="face-preview-copy">
+              <span class="preview-kicker">FACE PREVIEW · 230 × 328</span>
+              <h3 id="facePreviewTitle">生成后的表盘预览图</h3>
+              <p>预览图会写入生成的 <code>.face</code>，展示在表盘列表中。开发者署名、资源网址和中文提示都可以在右侧自定义，修改后实时更新。</p>
+              <div class="preview-live"><span></span>实时渲染 · 所见即所得</div>
+            </div>
+            <div class="watch-preview-shell">
+              <canvas id="facePreviewCanvas" width="230" height="328" role="img" aria-label="生成后的表盘预览图：包含可自定义的开发者署名、中文提示和资源网址"></canvas>
+            </div>
+          </div>
         </div>
       </article>
 
@@ -168,7 +180,7 @@
             <span class="step-index step-index-alt">02</span>
             <div>
               <h2 id="settings-title">设置并生成</h2>
-              <p>安装逻辑已内置，无需任何配置</p>
+              <p>安装逻辑已内置，预览与中文提示可自定义</p>
             </div>
           </div>
         </div>
@@ -194,6 +206,45 @@
           <p class="field-hint">纯数字，随字体内容与名称自动生成，避免不同字体互相覆盖表盘。</p>
         </div>
 
+        <div class="preview-customizer">
+          <div class="customizer-head">
+            <div class="customizer-title">
+              <span class="customizer-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24"><path d="M4 6a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6Z"/><path d="m8 15 2.6-3 2.1 2 2.2-2.8L19 16"/><circle cx="8.5" cy="8.5" r="1.4"/></svg>
+              </span>
+              <h3>预览图与中文提示</h3>
+            </div>
+            <span class="auto-tag"><span></span>可自定义</span>
+          </div>
+
+          <div class="field">
+            <div class="field-label-row">
+              <label for="developerName">开发者署名</label>
+              <span id="developerCount" class="counter">0 / 18</span>
+            </div>
+            <input id="developerName" class="text-input" type="text" value="exefuer" maxlength="18" autocomplete="off" spellcheck="false" placeholder="exefuer">
+            <p class="field-hint">显示在预览图和手环安装界面的开发者位置。</p>
+          </div>
+
+          <div class="field">
+            <div class="field-label-row">
+              <label for="previewUrl">资源网址</label>
+              <span id="urlCount" class="counter">0 / 96</span>
+            </div>
+            <input id="previewUrl" class="text-input url-input" type="text" inputmode="url" value="https://exefuer.github.io/Xiaomi-Band-9-Pro-font-wacthface/" maxlength="96" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="https://example.com/">
+            <p class="field-hint">显示在预览图底部，最多 96 个字符，太长的链接会自动换行。</p>
+          </div>
+
+          <div class="field">
+            <div class="field-label-row">
+              <label for="chineseHint">中文提示</label>
+              <span id="hintCount" class="counter">0 / 36</span>
+            </div>
+            <textarea id="chineseHint" class="text-input textarea-input" rows="2" maxlength="36" autocomplete="off" spellcheck="false" placeholder="安装前自动备份原字体，安装完成后自动重启。">安装前自动备份原字体，安装完成后自动重启。</textarea>
+            <p class="field-hint">同时显示在预览图和手环安装界面顶部，可改成自己的提示语。</p>
+          </div>
+        </div>
+
         <div class="feature-panel">
           <div class="feature-row">
             <span class="feature-icon feature-icon-lime">
@@ -205,7 +256,7 @@
             <span class="feature-icon feature-icon-blue">
               <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12a8 8 0 1 0 2.3-5.7L4 8.5"/><path d="M4 4v4.5h4.5"/></svg>
             </span>
-            <div><strong>保留恢复能力</strong><span>随时点击 Reset 还原，备份不会被重复覆盖</span></div>
+            <div><strong>保留恢复能力</strong><span>随时点击“恢复”还原，备份不会被重复覆盖</span></div>
           </div>
         </div>
 
@@ -247,7 +298,7 @@
           <p class="eyebrow eyebrow-muted">HOW IT WORKS</p>
           <h2 id="how-title">从字体文件到表盘，只需三步</h2>
         </div>
-        <p>生成的 <code>.face</code> 沿用原安装器的三份字体替换逻辑，并保留刚刚加入的自动备份与恢复按钮。</p>
+        <p>生成的 <code>.face</code> 内置自动备份、中文提示与恢复能力；预览图会带上你的开发者署名和资源网址。</p>
       </div>
       <div class="how-grid">
         <article class="how-card">
@@ -260,13 +311,13 @@
           <span class="how-num">02</span>
           <div class="how-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m13 2-8 12h6l-1 8 8-12h-6l1-8Z"/></svg></div>
           <h3>生成 .face</h3>
-          <p>字体会被原样嵌入模板，偏移与长度自动重算，安装脚本和预览完整保留。</p>
+          <p>字体会被原样嵌入，预览图按你的署名、网址和中文提示重新绘制，所有资源偏移自动重算。</p>
         </article>
         <article class="how-card">
           <span class="how-num">03</span>
           <div class="how-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="2" width="10" height="20" rx="2.5"/><path d="M10 6h4M11 18h2"/></svg></div>
           <h3>安装到小米手环 9 Pro</h3>
-          <p>将下载的文件发送到设备。点击 Install 自动备份并安装；点击 Reset 恢复原字体。</p>
+          <p>将下载的文件发送到设备。点击“安装”会自动备份并安装；点击“恢复”可还原原字体，全程中文提示。</p>
         </article>
       </div>
     </section>
@@ -280,6 +331,9 @@
   <script id="face-template" type="application/octet-stream">__TEMPLATE_B64__</script>
   <script>
 /*__CORE_JS__*/
+  </script>
+  <script>
+/*__PREVIEW_JS__*/
   </script>
   <script>
 /*__APP_JS__*/

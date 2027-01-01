@@ -17,6 +17,18 @@
 
 ![生成的表盘预览图](face-preview.png)
 
+## HTML 宣传片
+
+主界面右上角的「观看宣传片」会打开独立的 [promo.html](promo.html)——一支 **35 秒、1920 × 1080（16:9）的纯 HTML 宣传片**。它不依赖视频文件、框架或网络，画面全部由 CSS 关键帧 + JavaScript 时间线播放器驱动，并内联了真实产品界面的 2× 截图。
+
+![字形工坊 HTML 宣传片封面](promo-poster.png)
+
+- **六章叙事**：冷开场以巨大的「字」与提问「如果时间，也能换一种样子？」定调；随后依次是拖入真实 `hywh.ttf` 的 **01 上传**、出现 HYWHenHei / 85W / 10,316 字形的 **02 解析**、修改表盘名称与提示语的 **03 定制**、深蓝镜头中展示 `.face`、自动备份与恢复的 **04 生成**，最后回到 HyperOS 蓝的品牌宣言「把喜欢的字体，装进表盘。」。
+- **真实素材**：画面里的白色界面不是手绘仿制，而是用无头 Chrome 对正在运行的 Miuix 页面真实上传、真实生成后的 2× 截图；深蓝镜头里的屏幕是本次运行真正生成的 230 × 328 表盘预览图。所有截图与预览图都以 data URI 内联进成品，单独发送 `promo.html` 也能播放。
+- **从产品生长的视觉**：沿用 Miuix 的亮蓝 `#3482ff` / `#5d9bff`、tint `#eaf2ff`、白卡、粗体中文标题、20–34px 圆角与玻璃质感；深蓝只作为冷开场和「打包与守护」段的电影化延伸。播放器是纯视觉短片，**没有音轨**，界面中的静音图标已作说明。
+- **可交互的播放器**：点击海报按钮开始；底部有 6 个可点击章节、进度拖动、播放 / 暂停 / 重播、全屏按钮与时间码。键盘 `Space` 播放或暂停、`R` 重播、`←/→` 前后跳 2 秒、`F` 全屏；播放时控件自动淡出、移动鼠标后恢复。
+- **确定性时间线**：整片是一条 35.000s CSS 动画时间轴（107 个 Web Animation），无 `Math.random()`，可通过 `promo.html?capture=1&t=18.55` 精确冻结任意帧；`?capture=1&poster=1` 可得到无播放器 UI 的海报。已逐帧检查 25 个关键帧，并用 Chrome CDP 实测播放、暂停、章节跳转、拖动、结束重播与键盘导航。
+
 ## 直接使用
 
 双击打开 [index.html](index.html) 即可，不需要安装依赖、启动服务器或联网。推荐使用较新版本的 Chrome、Edge、Firefox 或 Safari（已在 Chrome 中完成真实上传与下载测试）。
@@ -62,6 +74,9 @@
 ```text
 font-face-generator/
 ├─ index.html                 # 最终交付：单文件离线网页（CSS、JS、模板均已内联）
+├─ promo.html                 # 35 秒 HTML 宣传片成品（CSS/JS/真实 2× 截图全部内联）
+├─ promo-poster.png           # 1920 × 1080 宣传片封面 / 海报帧
+├─ promo-assets/              # 宣传片使用的真实截图源（由 Chrome 对 Miuix 页面实拍）
 ├─ preview.png                # 已上传字体状态的界面截图（含自定义区域与实时预览）
 ├─ face-preview.png           # 页面渲染并嵌入 .face 的默认 230 × 328 表盘预览图
 ├─ README.md
@@ -73,6 +88,11 @@ font-face-generator/
 │  ├─ styles.css              # Miuix 角色驱动的产品布局、蓝色 Hero 与响应式规则
 │  ├─ page.html               # 页面骨架与构建占位符
 │  ├─ template.face           # 基础 .face 二进制模板（保留原预览与英文脚本作为回退）
+│  ├─ promo/
+│  │  ├─ build_promo.py       # 将 CSS、JS、4 张真实截图的 data URI 内联为 promo.html
+│  │  ├─ page.html            # 六章分镜、转场层、播放器与海报的语义结构
+│  │  ├─ promo.css            # 35s 关键帧时间线、Miuix 蓝电影化视觉与响应式播放器
+│  │  └─ promo.js             # Web Animations 时间线播放器、章节/拖动/键盘/全屏控制
 │  └─ vendor/miuix/           # Miuix Web 1.0.0rc5 原样内置（Apache-2.0）
 │     ├─ miuix.css            # Miuix 主题角色、控件、卡片与玻璃样式
 │     ├─ miuix.js             # 主题、字段、控件交互与 Miuix.init
@@ -93,6 +113,14 @@ python src/build.py
 ```
 
 构建脚本只需要 Python 3 标准库，会重新生成自包含的 `index.html`。注意：`index.html` 是最终成品，直接修改它不会被保留到下一次构建。
+
+宣传片同样由源码构建；修改 `src/promo/` 或 `promo-assets/` 后运行：
+
+```powershell
+python src/promo/build_promo.py
+```
+
+它只需要 Python 3 标准库，会重新生成自包含的 `promo.html`。主页面右上角、页脚以及宣传片左上角都提供双向跳转。
 
 ## 自动化验证
 

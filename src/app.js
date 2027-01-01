@@ -449,7 +449,8 @@
 
   function attachRipple(element) {
     element.addEventListener("pointerdown", function (event) {
-      if (event.button !== 0 || element.disabled) {
+      var reduceMotion = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      if (reduceMotion || event.button !== 0 || element.disabled) {
         return;
       }
       var rect = element.getBoundingClientRect();

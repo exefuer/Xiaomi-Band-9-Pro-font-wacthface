@@ -4,7 +4,12 @@
 
 **适用设备：小米手环 9 Pro**（336 × 480）。
 
-界面采用 **Material Design 3 Expressive**：基于 MD3 色调角色（primary / secondary / tertiary container）的暖色表面与紫绿配色、大圆角与有机形状、胶囊按钮与芯片、强调式缓动和带回弹的弹簧动效，以及按钮与上传区的 Material 状态层涟漪。所有视觉资源均为本地 CSS 与内联 SVG，不加载外部字体、图标 CDN 或脚本。
+界面已按 **material-design-3 skill** 重写为令牌驱动的 **Material Design 3 Expressive** 页面：
+
+- **品牌主题**：保留原品牌绿 `#006c51` 作为种子，用 skill 的 `theme.py --seed "#006c51" --variant expressive --contrast standard` 生成 HCT 色板（主色 `#8f4d1e`、次级青蓝 `#3a646f`、三级水绿 `#1b6964` 及对应容器 / on 角色），全部前景/背景语义色对通过 WCAG 2.1 审计。生成色板追加在 skill 官方基线令牌之后，一并内联到成品。
+- **组件契约**：`md3-tokens.css` 来自 skill 的 baseline tokens 与主题生成结果；`md3-motion.css` 直接使用 skill 的官方动效变量。`styles.css` 不出现硬编码 hex/rgb 色值，全部使用 `--md-sys-color-*`、`--md-sys-typescale-*`、`--md-sys-shape-corner-*`、`--md-sys-elevation-*`、状态层与动效令牌，装饰色也由角色与 `color-mix()` 派生。
+- **组件与无障碍**：顶部应用栏、抬升卡片与色彩容器、32dp 芯片、44dp 圆角图标块、56dp outlined 文本字段（4px 圆角）、全圆端主要按钮、描边幽灵按钮与 Material 状态层；hover / focus / pressed / dragged / disabled 分别使用 skill 规定的 8% / 10% / 10% / 16% / 38% 透明度策略，键盘焦点环 3px 粗、2px 外偏移，主要操作触控高度 ≥48px。
+- **图标与动效**：17 处界面图标使用 Google **Material Symbols Rounded** 官方 SVG 路径内联（离线可用）；位置/旋转/缩放使用 spatial 弹簧曲线，颜色/透明度使用 effects 曲线，`prefers-reduced-motion` 时直接呈现静态结果并保留业务反馈。所有资源均本地内联，不加载外部字体、CDN 或脚本。
 
 ![网页预览](preview.png)
 
@@ -65,7 +70,9 @@ font-face-generator/
 │  ├─ core.js                 # 纯 JS：TTF 校验、元数据读取、预览 RLE 编解码、中文 Lua 生成、.face 重打包
 │  ├─ preview.js              # Canvas 绘制 230 × 328 表盘预览图（署名、中文提示、网址自动换行）
 │  ├─ app.js                  # 上传、拖拽、实时预览、自定义项联动、生成与下载
-│  ├─ styles.css              # Material Design 3 Expressive 设计令牌、组件样式与响应式布局
+│  ├─ md3-tokens.css          # skill baseline tokens + theme.py 生成的品牌色板（含深色角色）
+│  ├─ md3-motion.css          # skill 官方 expressive motion 变量与减少动效规则
+│  ├─ styles.css              # 令牌驱动的组件样式与响应式布局（无硬编码色值）
 │  ├─ page.html               # 页面骨架与构建占位符
 │  └─ template.face           # 基础 .face 二进制模板（保留原预览与英文脚本作为回退）
 └─ tests/
@@ -95,11 +102,11 @@ node tests/e2e.cjs
 - 浏览器测试会启动无头 Chrome，通过真实文件输入上传 `hywh.ttf`，检查实时字样与 Canvas 预览；依次修改开发者署名、资源网址、中文提示，确认每一项都会改变预览位图并使旧结果失效。
 - 测试会点击生成并下载 `.face`，从下载文件中反解预览图并计算 RGBA 的 SHA-256，与页面 Canvas 像素哈希逐字节比对；同时验证字体字节、默认中文提示、`安装/恢复` 胶囊按钮样式及旧英文 UI、旧 `@署名` 已移除。
 - 随后测试上传 Arial 并生成第二份已自定义开发者、网址与中文提示的文件，验证字体缩短后的全部偏移、嵌入脚本中的自定义中文提示、开发者署名不再写入安装脚本（只影响预览位图），以及嵌入预览与自定义 Canvas 像素一致；最后验证错误 OTF 的上传提示。
-- 浏览器测试还校验 Material Design 3 Expressive 设计令牌（主色、38px 大圆角卡片、999px 胶囊按钮）以及 Material 状态层涟漪。
+- 浏览器测试还校验 skill 生成并内联的 MD3 令牌已生效：`--md-sys-color-primary = #8f4d1e`、卡片 28px 圆角、静态全圆端按钮 `9999px`、官方 `--m3-fast-spatial-duration = 350ms`，以及 Material 状态层涟漪的创建与自动清理。
 - 端到端测试默认使用本机 Chrome 与 Windows 字体路径，可用环境变量 `CHROME_PATH`、`FONT_PATH`、`FONT_TEST_DIR` 覆盖；设置 `E2E_ARTIFACT_DIR` 可保存测试生成的 `.face` 样本用于进一步分析。另使用 Python 对 DSH 真实下载的样本做了独立 RLE 解码、Lua 中文内容检查和字体校验。
 
 ## 输出文件校验摘要
 
 - 基础模板：`src/template.face` 3,355,700 字节，保留自动备份/恢复逻辑、原 230 × 328 预览和原英文脚本，作为结构基线。
-- 页面默认生成（上传 `hywh.ttf`）：`.face` 为 3,557,224 字节；内嵌字体 3,283,784 字节（SHA-256 `6c4f9aa1…fc3fa`）与上传文件完全一致；新预览块 251,886 字节，反解为 230 × 328 且与页面 Canvas 像素相同；中文脚本数据 5,392 字节（含 UTF-8 与对齐换行），主资源位于 `0x363238`。脚本中两个胶囊按钮均带 `radius = lvgl.RADIUS_CIRCLE`、`bg_opa = lvgl.OPA(100)` 和对称内边距，不再含任何底部署名标签。
-- 页面自定义生成（上传 Arial，开发者 `测试开发者`、网址 `https://example.com/custom-face/`、中文提示 `这是自定义中文提示，安装前自动备份。`）：`.face` 为 1,319,240 字节；字体 1,045,956 字节；预览偏移随字体缩短正确移动到 `0x1034C4`，主资源移动到 `0x140C20`；嵌入脚本包含自定义中文提示与胶囊按钮样式，开发者署名和网址只体现在自定义预览位图中。
+- 页面默认生成（上传 `hywh.ttf`）：`.face` 为 3,557,352 字节；内嵌字体 3,283,784 字节（SHA-256 `6c4f9aa1…fc3fa`）与上传文件完全一致；新预览块 252,014 字节，反解为 230 × 328 且与页面 Canvas 像素相同；中文脚本数据 5,392 字节（含 UTF-8 与对齐换行），主资源位于 `0x3632B8`。脚本中两个胶囊按钮均带 `radius = lvgl.RADIUS_CIRCLE`、`bg_opa = lvgl.OPA(100)` 和对称内边距，不再含任何底部署名标签。
+- 页面自定义生成（上传 Arial，开发者 `测试开发者`、网址 `https://example.com/custom-face/`、中文提示 `这是自定义中文提示，安装前自动备份。`）：`.face` 为 1,319,372 字节；字体 1,045,956 字节；预览块 251,869 字节；预览偏移随字体缩短正确移动到 `0x1034C4`，主资源移动到 `0x140CA4`；嵌入脚本包含自定义中文提示与胶囊按钮样式，开发者署名和网址只体现在自定义预览位图中。

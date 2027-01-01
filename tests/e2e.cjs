@@ -199,7 +199,8 @@ async function main() {
           coreReady: !!window.FontFaceCore,
           previewApiReady: !!window.FacePreview,
           templateChars: el("face-template").textContent.trim().length,
-          themePrimary: getComputedStyle(document.documentElement).getPropertyValue("--md-primary").trim(),
+          themePrimary: getComputedStyle(document.documentElement).getPropertyValue("--md-sys-color-primary").trim(),
+          motionFastSpatial: getComputedStyle(document.documentElement).getPropertyValue("--m3-fast-spatial-duration").trim(),
           surfaceColor: style("statusText").color,
           cardRadius: getComputedStyle(document.querySelector(".upload-card")).borderRadius,
           buttonRadius: style("generateBtn").borderRadius,
@@ -261,9 +262,10 @@ async function main() {
     assert.equal(initial.deviceBadge, "适用设备：小米手环 9 Pro");
     assert.equal(initial.deviceDisplay, "flex");
     assert.equal(initial.templateChars, 4474268);
-    assert.equal(initial.themePrimary, "#006c51");
-    assert.equal(initial.cardRadius, "38px");
-    assert.equal(initial.buttonRadius, "999px");
+    assert.equal(initial.themePrimary, "#8f4d1e");
+    assert.equal(initial.motionFastSpatial, "350ms");
+    assert.equal(initial.cardRadius, "28px");
+    assert.equal(initial.buttonRadius, "9999px");
     assert.equal(initial.developerValue, Core.DEFAULT_DEVELOPER);
     assert.equal(initial.urlValue, FacePreview.DEFAULT_URL);
     assert.equal(initial.hintValue, Core.DEFAULT_HINT);
@@ -293,7 +295,7 @@ async function main() {
     assert.equal(s.canvasCssHeight, 328);
     assert.match(s.status, /字体已就绪/);
     await waitFor(async () => (await snapshot()).fontLoaded, "uploaded font specimen to load");
-    await waitFor(async () => (await snapshot()).buttonBackground === "rgb(0, 108, 81)", "enabled button color transition");
+    await waitFor(async () => (await snapshot()).buttonBackground === "rgb(143, 77, 30)", "enabled button color transition");
     const defaultPreviewHash = await canvasHash();
     assert.match(defaultPreviewHash, /^[0-9a-f]{64}$/);
     const previewDataUrl = await evaluate(`document.getElementById("facePreviewCanvas").toDataURL("image/png")`);

@@ -30,7 +30,7 @@
   - `promo-assets/generator-initial@2x.png`、`generator-uploaded@2x.png`、`generator-result@2x.png`：用无头 Chrome 对正在运行的 Miuix 页面真实上传 `hywh.ttf`、真实生成后截取的 2× UI。
   - `film-src/assets/band9pro-render.png`：用户提供的透明背景 9 Pro 渲染图，原始文件逐字节保留。
   - `film-src/assets/band9pro-with-face.png`：把真实生成的 230 × 328 预览图用透视单应变换贴合到上述 9 Pro 的屏幕上，再合成透明 PNG。只在预览完成后展示，前面保持黑屏以形成「点亮」动作。
-  - 字形数量 10,316、字重 85W、字体家族 HYWHenHei、预览 230 × 328、嵌入原始字体 3,283,784 bytes、安装脚本 5,392 bytes、`.face` 3.39 MB 等数字均来自本次真实上传/生成结果。
+  - 字形数量 10,316、字重 85W、字体家族 HYWHenHei、预览 230 × 328、嵌入原始字体 3,283,784 bytes、安装脚本 5,392 bytes、`.face` 3.39 MB 等数字均来自本次真实上传/生成结果。**注：成片渲染于后续“防重复安装保护”加入之前；当前生成器的脚本已增至 7,860 bytes（默认示例），其他更新数据见项目 README 的输出摘要。**
 
 ## 音乐与节拍
 

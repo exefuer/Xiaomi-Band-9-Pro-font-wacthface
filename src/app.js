@@ -343,7 +343,7 @@
         ? numberFormat.format(result.fontInfo.numGlyphs) + " 个"
         : "—";
       els.resultCard.hidden = false;
-      setStatus("打包完成，预览图、中文提示与安装器已写入", "success");
+      setStatus("打包完成，预览图、中文提示与防重复安装器已写入", "success");
     } catch (error) {
       clearGenerated();
       setStatus(errorMessage(error), "error");

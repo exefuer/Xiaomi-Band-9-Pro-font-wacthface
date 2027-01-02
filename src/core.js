@@ -77,7 +77,7 @@ end
 
 local function runCmd(cmd)
     addText('> ' .. cmd)
-    os.execute(cmd .. " > " .. tmpLogFile)
+    local result = os.execute(cmd .. " > " .. tmpLogFile)
     local out = ''
     for f in io.lines(tmpLogFile) do
         out = out .. f .. '\\n'
@@ -85,6 +85,11 @@ local function runCmd(cmd)
     if out ~= '' then
         addText(out)
     end
+    return result
+end
+
+local function commandSucceeded(result)
+    return result == true or result == 0
 end
 
 local res_name = 'font.ttf'
@@ -112,20 +117,45 @@ local function hasBackup()
     return true
 end
 
+-- A persistent lock, stored next to the original-font backups. It prevents a
+-- second install after the first one succeeded, including across app launches.
+local installedMarkerPath = imgPath('.font-face-installed')
+
+local function hasInstalledMarker()
+    return fileExists(installedMarkerPath)
+end
+
+local function markInstalled()
+    local file = io.open(installedMarkerPath, "wb")
+    if file == nil then
+        return false
+    end
+    file:write("installed\\n")
+    file:close()
+    return true
+end
+
 local function doMuiltCommand(cmds)
+    local allOk = true
     for i = 1, #cmds do
         local cmd = cmds[i]
         if cmd == 'waitfor' then
             addText('命令执行完成，即将重启')
         else
-            runCmd(cmd)
+            local result = runCmd(cmd)
+            if not commandSucceeded(result) then
+                allOk = false
+            end
         end
     end
     addText('执行完成')
+    return allOk
 end
 
+local installWd, resetWd
 local installFlag = false
 local resetFlag = false
+local operationBusy = false
 
 local function backup()
     addText('正在自动备份当前字体')
@@ -141,18 +171,27 @@ local function backup()
 end
 
 local function install()
-    if installFlag then
-        addText('已执行过，无需重复操作')
+    -- Once an install has started, extra taps are ignored without appending
+    -- any more text. This keeps the LVGL label (and Lua memory) from growing.
+    if installFlag or resetFlag or operationBusy then
+        return
+    end
+    if hasInstalledMarker() then
+        installFlag = true
+        installWd:clear_flag(lvgl.FLAG.CLICKABLE)
+        addText('检测到字体已安装，已禁止重复安装。请先点击「恢复」还原原字体。')
         return
     end
     installFlag = true
+    operationBusy = true
+    installWd:clear_flag(lvgl.FLAG.CLICKABLE)
     local newPath = imgPath(res_name)
 
     if not hasBackup() then
         backup()
         if not hasBackup() then
-            addText('自动备份失败，已取消安装')
-            installFlag = false
+            addText('自动备份失败，已取消安装并锁定本次操作；请重启应用后重试')
+            operationBusy = false
             return
         end
     end
@@ -169,17 +208,27 @@ local function install()
     for i = 1, #fontNames do
         cmds[#cmds + 1] = "cp " .. newPath .. " /system/font/" .. fontNames[i]
     end
-    cmds[#cmds + 1] = "waitfor"
-    cmds[#cmds + 1] = "waitfor"
-    cmds[#cmds + 1] = "waitfor"
-    cmds[#cmds + 1] = "waitfor"
-    cmds[#cmds + 1] = "reboot"
-    doMuiltCommand(cmds)
+    local ok = doMuiltCommand(cmds)
+    if not ok then
+        addText('安装命令执行失败，已锁定本次操作；请重启应用后重试')
+        operationBusy = false
+        return
+    end
+    if not markInstalled() then
+        addText('字体已写入，但无法保存防重复安装标记；已停止重启。请先点击「恢复」还原字体。')
+        operationBusy = false
+        return
+    end
+    addText('安装完成，已启用防重复安装保护')
+    operationBusy = false
+    doMuiltCommand({"waitfor", "waitfor", "waitfor", "waitfor", "reboot"})
 end
 
 local function reset()
     if resetFlag then
-        addText('已执行过，无需重复操作')
+        return
+    end
+    if operationBusy then
         return
     end
     if not hasBackup() then
@@ -187,6 +236,9 @@ local function reset()
         return
     end
     resetFlag = true
+    operationBusy = true
+    resetWd:clear_flag(lvgl.FLAG.CLICKABLE)
+    installWd:clear_flag(lvgl.FLAG.CLICKABLE)
     addText('正在恢复原字体，请稍候')
     local cmds = {
         "mkdir -p /systemrw",
@@ -195,15 +247,23 @@ local function reset()
     for i = 1, #fontNames do
         cmds[#cmds + 1] = "cp " .. imgPath(fontNames[i]) .. " /systemrw/font/" .. fontNames[i]
     end
-    cmds[#cmds + 1] = "waitfor"
-    cmds[#cmds + 1] = "waitfor"
-    cmds[#cmds + 1] = "waitfor"
-    cmds[#cmds + 1] = "waitfor"
-    cmds[#cmds + 1] = "reboot"
-    doMuiltCommand(cmds)
+    local ok = doMuiltCommand(cmds)
+    if not ok then
+        addText('恢复命令执行失败，已锁定本次操作；请重启应用后重试')
+        operationBusy = false
+        return
+    end
+    if hasInstalledMarker() and os.remove(installedMarkerPath) == nil then
+        addText('原字体已恢复，但无法解除安装限制；已锁定本次操作，请重启后重试')
+        operationBusy = false
+        return
+    end
+    addText('原字体已恢复，可重新安装')
+    operationBusy = false
+    doMuiltCommand({"waitfor", "waitfor", "waitfor", "waitfor", "reboot"})
 end
 
-local resetWd = lvgl.Label(root, {
+resetWd = lvgl.Label(root, {
     text = "恢复",
     text_color = '#1e0b60',
     text_font = lvgl.Font("MiSans-Regular", 22),
@@ -223,7 +283,7 @@ resetWd:onevent(lvgl.EVENT.CLICKED, function(obj, code)
     reset()
 end)
 
-local installWd = lvgl.Label(root, {
+installWd = lvgl.Label(root, {
     text = "安装",
     text_color = '#002116',
     text_font = lvgl.Font("MiSans-Regular", 22),
@@ -242,6 +302,12 @@ installWd:add_flag(lvgl.FLAG.CLICKABLE)
 installWd:onevent(lvgl.EVENT.CLICKED, function(obj, code)
     install()
 end)
+
+if hasInstalledMarker() then
+    installFlag = true
+    installWd:clear_flag(lvgl.FLAG.CLICKABLE)
+    addText('检测到字体已安装，已禁止重复安装。如需重装，请先点击「恢复」还原原字体。')
+end
 `;
 
   class FaceGenerationError extends Error {

@@ -268,7 +268,7 @@ async function main() {
     assert.equal(initial.themePrimary, "#3482ff");
     assert.equal(initial.miuixVersion, "1.0.0rc5");
     assert.equal(initial.themeMode, "light");
-    assert.equal(initial.symbolCount, 17);
+    assert.equal(initial.symbolCount, 18);
     assert.equal(initial.cardRadius, "20px");
     assert.equal(initial.buttonRadius, "16px");
     assert.equal(initial.developerValue, Core.DEFAULT_DEVELOPER);
@@ -313,7 +313,7 @@ async function main() {
     assert.equal(s.titleCount, "8 / 21");
     assert.match(s.faceId, /^[1-9][0-9]{8}$/);
     assert.notEqual(s.faceId, defaultTitleId);
-    await cdp.send("Emulation.setDeviceMetricsOverride", { width: 1440, height: 1750, deviceScaleFactor: 1, mobile: false });
+    await cdp.send("Emulation.setDeviceMetricsOverride", { width: 1440, height: 1860, deviceScaleFactor: 1, mobile: false });
     await sleep(300);
     await screenshot("preview.png");
     console.log("PASS title edit refreshes counter and numeric ID");
@@ -335,7 +335,7 @@ async function main() {
     assert.equal(s.statusClass.includes("is-success"), true);
     assert.equal(cdp.exceptions.length, 0, JSON.stringify(cdp.exceptions));
     console.log("PASS Generate button produced a downloadable blob:", s.resultName);
-    await cdp.send("Emulation.setDeviceMetricsOverride", { width: 1440, height: 1900, deviceScaleFactor: 1, mobile: false });
+    await cdp.send("Emulation.setDeviceMetricsOverride", { width: 1440, height: 2040, deviceScaleFactor: 1, mobile: false });
     await evaluate(`window.scrollTo(0, 0)`);
     await sleep(200);
     await screenshot("preview-result.png");
@@ -382,6 +382,10 @@ async function main() {
       "pad_right = 28",
       "正在自动备份当前字体",
       "自动备份失败，已取消安装",
+      "local installedMarkerPath = imgPath('.font-face-installed')",
+      "已启用防重复安装保护",
+      "检测到字体已安装，已禁止重复安装",
+      "os.remove(installedMarkerPath)",
     ]) {
       assert.ok(defaultScript.includes(expected), "missing default Chinese installer text: " + expected);
     }

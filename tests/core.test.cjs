@@ -214,8 +214,8 @@ test("custom preview and Chinese installer are embedded with recomputed offsets"
   ]) {
     assert.ok(script.includes(expected), "missing localized script text: " + expected);
   }
-  const resetBlock = script.slice(script.indexOf("local resetWd"), script.indexOf("local installWd"));
-  const installBlock = script.slice(script.indexOf("local installWd"));
+  const resetBlock = script.slice(script.indexOf("resetWd = lvgl.Label"), script.indexOf("installWd = lvgl.Label"));
+  const installBlock = script.slice(script.indexOf("installWd = lvgl.Label"));
   for (const expected of [
     "bg_color = '#e9deff'",
     "bg_opa = lvgl.OPA(100)",
@@ -269,6 +269,47 @@ test("custom preview and Chinese installer are embedded with recomputed offsets"
     "INVALID_PREVIEW",
     /230 × 328/
   );
+});
+
+test("installer has a persistent reinstall lock and silent repeat-tap guard", () => {
+  const script = core.buildInstallerScript();
+  for (const expected of [
+    "local installedMarkerPath = imgPath('.font-face-installed')",
+    "local function hasInstalledMarker()",
+    "local function markInstalled()",
+    'file:write("installed\\n")',
+    "local function commandSucceeded(result)",
+    "local result = os.execute(cmd .. \" > \" .. tmpLogFile)",
+    "if not commandSucceeded(result) then",
+    "local installWd, resetWd",
+    "local operationBusy = false",
+    "installWd:clear_flag(lvgl.FLAG.CLICKABLE)",
+    "已启用防重复安装保护",
+    "检测到字体已安装，已禁止重复安装。如需重装，请先点击「恢复」还原原字体。",
+    "原字体已恢复，可重新安装",
+    "os.remove(installedMarkerPath)",
+  ]) {
+    assert.ok(script.includes(expected), "missing installer reinstall guard: " + expected);
+  }
+  assert.equal(script.includes("已执行过，无需重复操作"), false, "repeat taps must not append text");
+  assert.equal(script.includes("local resetWd = lvgl.Label"), false, "reset button must be forward-declared");
+  assert.equal(script.includes("local installWd = lvgl.Label"), false, "install button must be forward-declared");
+
+  const installBody = script.slice(script.indexOf("local function install()"), script.indexOf("local function reset()"));
+  const resetBody = script.slice(script.indexOf("local function reset()"), script.indexOf("resetWd = lvgl.Label"));
+  const firstGuard = installBody.slice(0, installBody.indexOf("if hasInstalledMarker() then"));
+  assert.match(firstGuard, /if installFlag or resetFlag or operationBusy then\s+return\s+end/, "repeat taps must return silently");
+  assert.equal((firstGuard.match(/addText\(/g) || []).length, 0, "repeat tap guard must not grow the label");
+  assert.ok(installBody.indexOf("if hasInstalledMarker() then") < installBody.indexOf("operationBusy = true"), "installed marker must block before any work");
+  assert.equal((installBody.match(/doMuiltCommand\(cmds\)/g) || []).length, 1, "font copies must run exactly once");
+  assert.ok(installBody.indexOf("if not markInstalled() then") > installBody.indexOf("doMuiltCommand(cmds)"), "marker must be written only after copies succeed");
+  assert.ok(installBody.indexOf('doMuiltCommand({"waitfor", "waitfor", "waitfor", "waitfor", "reboot"})') > installBody.indexOf("if not markInstalled() then"), "reboot must happen after lock is armed");
+  assert.equal((installBody.match(/reboot/g) || []).length, 1, "one reboot per install");
+  assert.equal((resetBody.match(/doMuiltCommand\(cmds\)/g) || []).length, 1, "restore copies must run exactly once");
+  assert.ok(resetBody.indexOf("os.remove(installedMarkerPath)") > resetBody.indexOf("doMuiltCommand(cmds)"), "restore may clear the lock only after copy success");
+  assert.ok(resetBody.indexOf("原字体已恢复，可重新安装") < resetBody.indexOf('doMuiltCommand({"waitfor"'), "lock is cleared before the restore reboot");
+  assert.equal((resetBody.match(/reboot/g) || []).length, 1, "one reboot per restore");
+  assert.ok(script.lastIndexOf("if hasInstalledMarker() then") > script.indexOf("installWd:onevent"), "marker must be checked again at app launch");
 });
 
 for (const sample of [
